@@ -14,6 +14,8 @@ from vision import rgb,lab
 from region_priority import priority_components, priority_indices, vector_priority_components
 from color_matching import matching_distances, matching_summary, MATCHING_POLICY
 
+PREPROCESS_CACHE_BYTES = 48 * 1024 * 1024
+
 
 def periodic_samples(session,index,fy,fx,*,check=lambda:None):
     """Session-bound original-resolution sample preprocessing, never a hit cache."""
@@ -28,8 +30,13 @@ def periodic_samples(session,index,fy,fx,*,check=lambda:None):
     colors=color32(sample_cpu(pixels,uv,q)/np.float32(255));color_lab=lab(colors)
     check()
     for array in (uv,colors,color_lab):array.setflags(write=False)
-    value=(uv,colors,color_lab);cache[key]=value
-    while sum(sum(a.nbytes for a in row) for row in cache.values())>48*1024*1024 and len(cache)>1:
+    value=(uv,colors,color_lab)
+    # A single oversized result is used once without being retained; otherwise
+    # it would stay cached above the budget and evict every other entry.
+    if sum(a.nbytes for a in value)>PREPROCESS_CACHE_BYTES:
+        check();return value
+    cache[key]=value
+    while sum(sum(a.nbytes for a in row) for row in cache.values())>PREPROCESS_CACHE_BYTES:
         cache.popitem(last=False)
     return value
 

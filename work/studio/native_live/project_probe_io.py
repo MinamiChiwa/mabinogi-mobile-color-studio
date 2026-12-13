@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 from input_gestures import PointerGesture
 from .dye_action_checkpoint import record_action_checkpoint, _binding
-from vision import recognize,read_codes,_swatch_distance
+from vision import recognize,read_codes,_swatch_distance,ocr_time_scale
 from .probe_timer import read_timer
 from dye_regions import region_count as validate_region_count
 from .session_status import (PaletteEnded,SessionBindingChanged,SessionProbeUnstable,
@@ -434,7 +434,7 @@ class ProjectProbeIO:
             board=self.last_observation['window_mapping_candidate']['client_board_candidate']
             region_count=_observation_region_count(self.last_observation)
             try:
-                decoded=read_probe_frame(image,deadline=min(deadline,time.monotonic()+5),check=self._input_guard,
+                decoded=read_probe_frame(image,deadline=min(deadline,time.monotonic()+5*ocr_time_scale()),check=self._input_guard,
                     previous_timer=self.previous_timer,captured_at=captured,hex_fallback=getattr(self,'hex_fallback',None),
                     timer_mode='advisory',card_cache=self.card_cache,
                     native_board=board,region_count=region_count,read_colors=read_colors)
@@ -450,7 +450,7 @@ class ProjectProbeIO:
                     # it remains unresolved or the read is interrupted.
                     try:
                         decoded=reread_conflicting_hex(image,decoded,self.last_client_hex,
-                            deadline=min(deadline,time.monotonic()+5.),check=self._input_guard,card_cache=self.card_cache)
+                            deadline=min(deadline,time.monotonic()+5.*ocr_time_scale()),check=self._input_guard,card_cache=self.card_cache)
                     finally:
                         try:
                             path.with_suffix('.decoded.json').write_text(json.dumps(dict(decoded,

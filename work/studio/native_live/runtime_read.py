@@ -32,14 +32,19 @@ class Reader:
    error=ctypes.get_last_error()
    if error==5:raise ProcessReadDenied(pid,error,read_access=0x410)
    raise OSError(error,'OpenProcess read-only failed')
-  modules=(ctypes.c_void_p*2048)();needed=wintypes.DWORD()
-  if not P.EnumProcessModulesEx(self.h,modules,ctypes.sizeof(modules),ctypes.byref(needed),3):raise OSError(ctypes.get_last_error(),'EnumProcessModules failed')
-  self.base=None;self.module_files={}
-  for module in modules[:needed.value//ctypes.sizeof(ctypes.c_void_p)]:
-   name=ctypes.create_unicode_buffer(32768);P.GetModuleFileNameExW(self.h,module,name,len(name))
-   self.module_files[Path(name.value).name.lower()]=name.value
-   if name.value.lower().endswith('gameassembly.dll'):self.base=module
-  if self.base is None:raise ValueError('GameAssembly module not found')
+  # A failed module listing, or a game that has not loaded GameAssembly yet,
+  # must not leak the opened read handle on every preparation retry.
+  try:
+   modules=(ctypes.c_void_p*2048)();needed=wintypes.DWORD()
+   if not P.EnumProcessModulesEx(self.h,modules,ctypes.sizeof(modules),ctypes.byref(needed),3):raise OSError(ctypes.get_last_error(),'EnumProcessModules failed')
+   self.base=None;self.module_files={}
+   for module in modules[:needed.value//ctypes.sizeof(ctypes.c_void_p)]:
+    name=ctypes.create_unicode_buffer(32768);P.GetModuleFileNameExW(self.h,module,name,len(name))
+    self.module_files[Path(name.value).name.lower()]=name.value
+    if name.value.lower().endswith('gameassembly.dll'):self.base=module
+   if self.base is None:raise ValueError('GameAssembly module not found')
+  except BaseException:
+   self.close();raise
  def read(self,a,size):
   if not a or size<0 or size>64*1024*1024:raise ValueError('Invalid read range')
   if size>=64*1024:
