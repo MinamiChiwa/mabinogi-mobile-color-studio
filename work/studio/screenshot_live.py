@@ -361,21 +361,17 @@ def _publish(c,reason=None,*,emit=True):
             if getattr(c,'refinement_anchor',None) is not None else result['rank']<=historical['rank'])),
         stop_reason=reason,backend='screenshot',actions=len(c.actions),actual_reads=len(c.observations),
         no_apply=True,no_game_memory=True,remaining_seconds=c.budget.remaining())
+    reading=getattr(c,'wait_reading',None)
+    if not result.get('verified') and reading and reading.get('verified'):
+        # The round's reading taken before the retry wait stays visible as the
+        # last measurement; it is no longer claimed as the current colors.
+        result.update(last_verified_screenshot=True,last_verified_colors=list(reading['actual_colors']),
+                      last_verified_deltas=list(reading['actual_deltas']))
     result['outcome']='matched' if result['accepted'] else 'compromise' if result['verified'] else 'unverified'
     result.pop('matrix',None);result.pop('frame',None)
     c.write('result.json',result)
     if emit:c.owner.event('screenshot_result',**result)
     return result
-
-def _publish_after_wait(c,result):
-    """The retry wait ran out: publish this round's reading as the last verified one, not as current."""
-    final=_publish(c,'time_used',emit=False)
-    if result.get('verified') and not final.get('verified'):
-        final.update(last_verified_screenshot=True,last_verified_colors=list(result['actual_colors']),
-                     last_verified_deltas=list(result['actual_deltas']))
-        c.write('result.json',final)
-    c.owner.event('screenshot_result',**final)
-    return final
 
 def _finish_interruption(c,exc):
     from run_stop import stop_diagnostic,interruption_reason
@@ -464,13 +460,13 @@ def run_screenshot_search(owner,rules,mode='search',auto=False,activate=False,ta
                 current_colors=result['actual_colors'],current_deltas=result['actual_deltas'],backend='screenshot')
             # While waiting only the palette's presence is checked; the player may
             # move the board meanwhile, so this round's reading is no longer current.
-            c.current=None
+            c.current=None;c.wait_reading=result
             while c.budget.remaining()>3:
                 c.check()
                 if owner.consume_retry_request():
                     owner.event('native_retry_reset',status='zooming',backend='screenshot')
                     if c.budget.can_input(5):
-                        c.current=None;c.single_retry=True;break
+                        c.current=None;c.single_retry=True;c.wait_reading=None;break
                     owner.event('native_retry_reset',status='rejected',reason='insufficient_retry_time',backend='screenshot')
                     owner.event('native_retry_available',enabled=False,waiting_for_retry=True,backend='screenshot',
                         effective_deadline=c.budget.deadline)
@@ -479,7 +475,7 @@ def run_screenshot_search(owner,rules,mode='search',auto=False,activate=False,ta
                 # Passive readiness polling must not silently advance the
                 # unregistered pose reference. The next action measures it.
                 c.frame=previous_frame
-            else:return _publish_after_wait(c,result)
+            else:return _publish(c,'time_used')
     except PaletteEnded as exc:
         if c:
             c.current=None;c.safe_restore('palette_ended',interruption=exc)

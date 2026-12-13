@@ -93,16 +93,18 @@ class Owner:
         self.events.append((kind, data))
 
 
-def test_round_reading_is_shown_as_last_measurement_after_the_retry_wait_runs_out():
+def test_round_reading_is_shown_as_last_measurement_when_the_retry_wait_ends():
     rules = [dict(enabled=True, exact=True, colors=['#112233'], tolerance=0),
              dict(enabled=True, exact=False, colors=['#445566'], tolerance=5)]
-    owner, written = Owner(), {}
-    # During the wait the round's reading is no longer current.
-    c = SimpleNamespace(current=None, best=None, rules=rules, actions=[], observations=[], owner=owner,
-                        budget=SimpleNamespace(remaining=lambda: 0.), write=lambda name, data: written.update({name: data}))
     round_result = dict(verified=True, accepted=True, actual_colors=['#112233', '#445567'], actual_deltas=[0., .4])
-    final = screenshot_live._publish_after_wait(c, round_result)
-    assert (final['verified'], final['stop_reason']) == (False, 'time_used')
-    assert [kind for kind, _ in owner.events] == ['screenshot_result'] and written['result.json'] is final
-    shown = last_verified_display(final)
-    assert shown['label'] == '上次实测（当前未确认）' and shown['colors'] == ['#112233', '#445567']
+    for reason in ('time_used', 'palette_ended'):
+        owner, written = Owner(), {}
+        # While waiting for a retry the round's reading is no longer current.
+        c = SimpleNamespace(current=None, best=None, wait_reading=round_result, rules=rules, actions=[], observations=[],
+                            owner=owner, budget=SimpleNamespace(remaining=lambda: 0.),
+                            write=lambda name, data: written.update({name: data}))
+        final = screenshot_live._publish(c, reason)
+        assert (final['verified'], final['stop_reason']) == (False, reason)
+        assert [kind for kind, _ in owner.events] == ['screenshot_result'] and written['result.json'] is final
+        shown = last_verified_display(final)
+        assert shown['label'] == '上次实测（当前未确认）' and shown['colors'] == ['#112233', '#445567']
