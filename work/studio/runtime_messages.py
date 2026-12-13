@@ -348,3 +348,33 @@ TW.update({
     '色块颜色与色码有偏差，请关闭画面滤镜、HDR 或夜间模式；工具正在重新核对色卡。F9 可停止。':
         '色塊顏色與色碼有偏差，請關閉畫面濾鏡、HDR 或夜間模式；工具正在重新核對色卡。F9 可停止。',
 })
+
+# Precise search on other game engine builds, render scaling and input assistants.
+EN.update({
+    '游戏引擎已更新':
+        'The game engine was updated',
+    '画面分辨率无法对应':
+        'The render resolution cannot be mapped',
+    '游戏输入被辅助功能接管':
+        'Game input is handled by an input assistant',
+    '游戏的引擎文件与已适配的版本不同，精准寻色暂时无法使用；截图寻色不受影响，可改用截图寻色。':
+        "The game's engine files differ from the supported version, so Precise Search is unavailable for now. Screenshot Search is not affected; use it instead.",
+    '游戏的渲染分辨率与窗口尺寸不一致，且无法换算坐标。请改为窗口化，或把游戏分辨率设为与显示器一致后重试。':
+        "The game's render resolution differs from the window size and its coordinates cannot be converted. Switch to windowed mode or set the game resolution to match the display, then try again.",
+    '游戏的鼠标位置与按键由输入辅助功能接管，模拟鼠标操作可能无效，本轮未发送操作。可改用截图寻色。':
+        'An input assistant in the game handles the mouse position and buttons, so simulated mouse input may not work. No input was sent this round. Use Screenshot Search instead.',
+})
+TW.update({
+    '游戏引擎已更新':
+        '遊戲引擎已更新',
+    '画面分辨率无法对应':
+        '畫面解析度無法對應',
+    '游戏输入被辅助功能接管':
+        '遊戲輸入被輔助功能接管',
+    '游戏的引擎文件与已适配的版本不同，精准寻色暂时无法使用；截图寻色不受影响，可改用截图寻色。':
+        '遊戲的引擎檔案與已適配的版本不同，精準尋色暫時無法使用；截圖尋色不受影響，可改用截圖尋色。',
+    '游戏的渲染分辨率与窗口尺寸不一致，且无法换算坐标。请改为窗口化，或把游戏分辨率设为与显示器一致后重试。':
+        '遊戲的渲染解析度與視窗尺寸不一致，且無法換算座標。請改為視窗化，或把遊戲解析度設為與顯示器一致後重試。',
+    '游戏的鼠标位置与按键由输入辅助功能接管，模拟鼠标操作可能无效，本轮未发送操作。可改用截图寻色。':
+        '遊戲的滑鼠位置與按鍵由輸入輔助功能接管，模擬滑鼠操作可能無效，本輪未傳送操作。可改用截圖尋色。',
+})

@@ -211,6 +211,9 @@ class QtHost(core.Business, QObject):
         # ---- 业务方法读写的数据属性 ----
         self.selected_window = None
         self._bound_target = None
+        self._main_capture_excluded = False
+        self._main_capture_unsupported = False
+        self._capture_guard_timer = None
         self.overlay = None
         self.active_rules = None
         self.active_region_count = 3
@@ -340,6 +343,30 @@ class QtHost(core.Business, QObject):
         self.window = window
         from qt_ui import dialogs as qt_dialogs
         qt_dialogs.bind_window(window)
+        # 寻色期间每秒检查一次主窗口是否压在游戏窗口上：压住时不让它出现在截图里，移开或结束后恢复。
+        self._capture_guard_timer = QTimer(self)
+        self._capture_guard_timer.setInterval(1000)
+        self._capture_guard_timer.timeout.connect(self._guard_main_window_capture)
+        self._capture_guard_timer.start()
+
+    def _guard_main_window_capture(self):
+        """主窗口盖住游戏时排除出截图（需要 Windows 10 2004 及以上）；寻色结束或移开后恢复。"""
+        import overlay_native
+        if self.window is None or self._main_capture_unsupported:
+            return
+        try:
+            hwnd = overlay_native.root_window(int(self.window.winId()))
+            target = self._bound_target or self.selected_window
+            game = getattr(target, 'hwnd', None) if self.busy else None
+            wanted = bool(hwnd and game) and overlay_native.windows_overlap(hwnd, int(game))
+            if hwnd and wanted != self._main_capture_excluded:
+                if overlay_native.set_capture_exclusion(hwnd, wanted):
+                    self._main_capture_excluded = wanted
+                elif wanted:
+                    # 系统不支持排除截图：不再每秒重试，由寻色的遮挡检查提示用户移开窗口。
+                    self._main_capture_unsupported = True
+        except (OSError, ValueError, TypeError):
+            pass
 
     def show_notice(self, kind, title, message):
         """业务提示（流程中断、完成）：用信息对话框显示纯文本标题与正文。"""
@@ -979,6 +1006,15 @@ class QtHost(core.Business, QObject):
             timer.stop()
         self._timers.clear()
         self._hotkeys_stop.set()
+        if self._capture_guard_timer is not None:
+            self._capture_guard_timer.stop()
+        if self._main_capture_excluded and self.window is not None:
+            import overlay_native
+            try:
+                overlay_native.set_capture_exclusion(overlay_native.root_window(int(self.window.winId())), False)
+            except (OSError, ValueError, TypeError):
+                pass
+            self._main_capture_excluded = False
         if self.overlay is not None:
             self.overlay.shutdown()
         if not self._profile_read_failed or self._autosave_job is not None:
