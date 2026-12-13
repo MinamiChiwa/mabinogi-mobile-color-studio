@@ -13,7 +13,8 @@ for name,args,result in (
     ('SetWindowDisplayAffinity',[W.HWND,W.DWORD],W.BOOL),
     ('GetWindowDisplayAffinity',[W.HWND,C.POINTER(W.DWORD)],W.BOOL),
     ('GetWindowThreadProcessId',[W.HWND,C.POINTER(W.DWORD)],W.DWORD),
-    ('IsWindow',[W.HWND],W.BOOL),('IsWindowVisible',[W.HWND],W.BOOL),
+    ('IsWindow',[W.HWND],W.BOOL),('IsWindowVisible',[W.HWND],W.BOOL),('IsIconic',[W.HWND],W.BOOL),
+    ('GetWindowRect',[W.HWND,C.POINTER(W.RECT)],W.BOOL),('GetAncestor',[W.HWND,W.UINT],W.HWND),
     ('ShowWindow',[W.HWND,C.c_int],W.BOOL)):
     function=getattr(_u,name);function.argtypes=args;function.restype=result
 _lock=threading.RLock()
@@ -98,6 +99,32 @@ def configure_overlay(hwnd,*,passive=False):
         raise OSError('Overlay topmost window policy unavailable')
     return dict(hwnd=int(hwnd),passive_input=bool(passive),capture_excluded=excluded,
                 capture_fallback='none' if excluded else 'hide_during_capture')
+
+
+def root_window(hwnd):
+    return _u.GetAncestor(hwnd,2) or None # GA_ROOT
+
+
+def windows_overlap(window,target):
+    """Whether two visible, non-minimized windows overlap on screen, compared in physical pixels."""
+    from window_dpi import physical_pixel_context
+    first=W.RECT();second=W.RECT()
+    with physical_pixel_context():
+        if (not _u.IsWindowVisible(window) or _u.IsIconic(window) or _u.IsIconic(target)
+                or not _u.GetWindowRect(window,C.byref(first)) or not _u.GetWindowRect(target,C.byref(second))):
+            return False
+    return max(first.left,second.left)<min(first.right,second.right) and max(first.top,second.top)<min(first.bottom,second.bottom)
+
+
+def set_capture_exclusion(hwnd,excluded):
+    """Keep a regular tool window out of screen captures (WDA_EXCLUDEFROMCAPTURE) or restore it.
+
+    Returns whether the requested state took effect; Windows before 10 2004 cannot exclude.
+    """
+    value=0x11 if excluded else 0
+    affinity=W.DWORD()
+    return bool(_u.SetWindowDisplayAffinity(hwnd,value)
+        and _u.GetWindowDisplayAffinity(hwnd,C.byref(affinity)) and affinity.value==value)
 
 
 @contextmanager

@@ -361,6 +361,12 @@ def _publish(c,reason=None,*,emit=True):
             if getattr(c,'refinement_anchor',None) is not None else result['rank']<=historical['rank'])),
         stop_reason=reason,backend='screenshot',actions=len(c.actions),actual_reads=len(c.observations),
         no_apply=True,no_game_memory=True,remaining_seconds=c.budget.remaining())
+    reading=getattr(c,'wait_reading',None)
+    if not result.get('verified') and reading and reading.get('verified'):
+        # The round's reading taken before the retry wait stays visible as the
+        # last measurement; it is no longer claimed as the current colors.
+        result.update(last_verified_screenshot=True,last_verified_colors=list(reading['actual_colors']),
+                      last_verified_deltas=list(reading['actual_deltas']))
     result['outcome']='matched' if result['accepted'] else 'compromise' if result['verified'] else 'unverified'
     result.pop('matrix',None);result.pop('frame',None)
     c.write('result.json',result)
@@ -416,11 +422,11 @@ def run_screenshot_search(owner,rules,mode='search',auto=False,activate=False,ta
         c.write('initial-timer.json',timer_diagnostics)
         c.write('geometry.json',dict(board=scene.board,markers=scene.markers,cards=scene.cards,client=game.geometry(),rules=rules))
         c.observe('baseline')
-        owner.event('native_retry_available',enabled=c.budget.can_input(5),backend='screenshot')
+        owner.event('native_retry_available',enabled=c.budget.can_input(5),backend='screenshot',effective_deadline=c.budget.deadline)
         while True:
             reason=None
             owner.event('native_retry_reset',status='searching',backend='screenshot')
-            owner.event('native_retry_available',enabled=c.budget.can_input(5),backend='screenshot')
+            owner.event('native_retry_available',enabled=c.budget.can_input(5),backend='screenshot',effective_deadline=c.budget.deadline)
             try:
                 if c.current and c.current['accepted']:
                     c.observe('baseline-confirmation')
@@ -449,22 +455,27 @@ def run_screenshot_search(owner,rules,mode='search',auto=False,activate=False,ta
             if result.get('stop_reason')=='interrupted':return result
             if not wait_for_retry:return result
             owner.event('native_retry_available',enabled=c.budget.can_input(5),waiting_for_retry=True,
+                effective_deadline=c.budget.deadline,
                 verified=result['verified'],screenshot_verified=result['verified'],
                 current_colors=result['actual_colors'],current_deltas=result['actual_deltas'],backend='screenshot')
+            # While waiting only the palette's presence is checked; the player may
+            # move the board meanwhile, so this round's reading is no longer current.
+            c.current=None;c.wait_reading=result
             while c.budget.remaining()>3:
                 c.check()
                 if owner.consume_retry_request():
                     owner.event('native_retry_reset',status='zooming',backend='screenshot')
                     if c.budget.can_input(5):
-                        c.current=None;c.single_retry=True;break
+                        c.current=None;c.single_retry=True;c.wait_reading=None;break
                     owner.event('native_retry_reset',status='rejected',reason='insufficient_retry_time',backend='screenshot')
-                    owner.event('native_retry_available',enabled=False,waiting_for_retry=True,backend='screenshot')
+                    owner.event('native_retry_available',enabled=False,waiting_for_retry=True,backend='screenshot',
+                        effective_deadline=c.budget.deadline)
                 if owner.stop.wait(.15):c.check()
                 previous_frame=c.frame;c.capture('waiting-retry',save=False)
                 # Passive readiness polling must not silently advance the
                 # unregistered pose reference. The next action measures it.
                 c.frame=previous_frame
-            else:return result
+            else:return _publish(c,'time_used')
     except PaletteEnded as exc:
         if c:
             c.current=None;c.safe_restore('palette_ended',interruption=exc)

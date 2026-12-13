@@ -37,6 +37,12 @@ UNAVAILABLE_TEXT={
         '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。'),
     'input_backend':('未能核对游戏输入方式',
         '游戏的输入状态前后读取不一致，例如正在切换界面或加载。请回到游戏普通界面后重试。'),
+    'unity_engine':('游戏引擎已更新',
+        '游戏的引擎文件与已适配的版本不同，精准寻色暂时无法使用；截图寻色不受影响，可改用截图寻色。'),
+    'render_scale':('画面分辨率无法对应',
+        '游戏的渲染分辨率与窗口尺寸不一致，且无法换算坐标。请改为窗口化，或把游戏分辨率设为与显示器一致后重试。'),
+    'input_assistant':('游戏输入被辅助功能接管',
+        '游戏的鼠标位置与按键由输入辅助功能接管，模拟鼠标操作可能无效，本轮未发送操作。可改用截图寻色。'),
     'process_changed':('游戏进程已变化',
         '核对期间游戏退出或重新启动。请重新选择游戏窗口后再开始。'),
 }
@@ -137,8 +143,10 @@ def result_text(data):
         return ('未能唯一绑定染色板','检测到多个活动色板候选。请确认只打开了一个染色板，并附上诊断记录。')
     if reason=='no_active_palette_timeout':
         return ('等待染色界面超时','等待期间未找到已验证的活动染色板，本轮没有发送操作。')
-    if reason in ('initial_visual_timeout','observation_failed') and verification_text(data.get('stop_detail')):
-        return verification_text(data['stop_detail'])
+    if reason in ('initial_visual_timeout','observation_failed'):
+        detail=data.get('stop_detail')
+        cause=verification_text(detail) or UNAVAILABLE_TEXT.get(detail)
+        if cause:return cause
     if reason=='read_failure_limit':
         category=data.get('unavailable_reason')
         if category not in (None,'preparation'):

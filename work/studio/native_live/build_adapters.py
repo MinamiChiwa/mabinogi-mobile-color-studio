@@ -20,8 +20,29 @@ class UnityLayout:
     mouse_getter_rva:int=0x185310
     screen_global_rva:int=0x1b23390
     viewport_offset:int=0x120
+    # Mouse cache for read-only diagnostics; layouts located from file features lack it.
+    mouse_cache_rva:int|None=0x1ae5628
+    located:bool=False
 
 UNITY_LAYOUT=UnityLayout('unity-2021.3.51p3-x64',UNITY_BUILD)
+# UnityPlayer builds of the registered engine version located from static file
+# features in this process; kept in memory only, never loaded from files or caches.
+_LOCATED_UNITY={}
+
+
+def register_located_unity(layout):
+    if not layout.located:raise ValueError('Only located Unity layouts are registered at run time')
+    _LOCATED_UNITY[layout.sha256]=layout
+    return layout
+
+
+def unity_layout_for(sha256):
+    """Registered or located-in-this-process UnityPlayer layout; None for an unknown file."""
+    return UNITY_LAYOUT if sha256==UNITY_LAYOUT.sha256 else _LOCATED_UNITY.get(sha256)
+
+
+def supported_unityplayer(sha256):
+    return unity_layout_for(sha256) is not None
 
 @dataclass(frozen=True)
 class BuildAdapter:
