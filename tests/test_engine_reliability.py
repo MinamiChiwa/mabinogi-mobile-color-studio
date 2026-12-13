@@ -11,11 +11,15 @@ from native_live.service import unavailable_reason
 
 
 @pytest.fixture
-def ocr_state(monkeypatch):
+def ocr_state(monkeypatch, tmp_path_factory):
     for name in ('OCR_AVAILABLE', 'OCR_CONFIG', 'OCR_CWD', 'OCR_TIMEOUT', 'OCR_TIME_SCALE', 'OCR_WARMUP'):
         monkeypatch.setattr(vision, name, getattr(vision, name))
     monkeypatch.setattr(vision.pytesseract.pytesseract, 'tesseract_cmd', vision.pytesseract.pytesseract.tesseract_cmd)
     monkeypatch.setattr(vision.shutil, 'which', lambda name: None)
+    # A local package build leaves the bundled OCR in work/studio/bundle/ocr, which
+    # configure_ocr prefers; point the program root at an empty folder so the tests
+    # only see the installation they create.
+    monkeypatch.setattr(vision.sys, '_MEIPASS', str(tmp_path_factory.mktemp('program-root')), raising=False)
 
 
 def installation(root):
