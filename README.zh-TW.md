@@ -68,6 +68,8 @@
 - **找不到視窗**：啟動遊戲，選取對應伺服器後重新整理視窗清單。
 - **權限不足**：讓工具與遊戲使用相同權限；遊戲以系統管理員執行時，可用相同權限重新開啟工具。
 - **視窗已移動或調整大小**：按 F9 停止，再按 F8 依目前視窗重新辨識。
+- **啟動時提示缺少媒體功能套件**：Windows N/KN 版請在「設定 → 系統 → 選用功能 → 新增選用功能」安裝「媒體功能套件」（Media Feature Pack），重新啟動電腦後再開啟。
+- **色碼讀不出，提示路徑裡有不支援的文字**：把整個 ColorStudio 資料夾移到 `D:\ColorStudio` 這類純英文路徑。
 - **回報問題**：在 [GitHub Issues](https://github.com/MinamiChiwa/mabinogi-mobile-color-studio/issues) 附上本次紀錄，不必為回報重複使用染色劑。
 
 資料通常存在程式旁的 `data`；目錄無法寫入時會使用 `%LOCALAPPDATA%\MabinogiMobileColorStudio\data`，必要時使用暫存目錄。手動搬移時請複製實際使用的資料目錄。

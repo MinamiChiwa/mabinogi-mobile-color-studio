@@ -4,3 +4,4 @@
 *.ps1 text eol=lf
 *.png -text
 *.npz -text
+release/tesseract-licenses/*.txt -text

@@ -20,7 +20,7 @@
 
 ## 构建与签名
 
-先安装 `requirements-build.txt`，确保 Tesseract 已安装。以下尖括号为要替换的参数，不可原样执行：
+先安装 `requirements-build.txt`，并在默认目录安装 `release/tesseract-lock.json` 写明的 Tesseract 版本（UB Mannheim 5.4.0.20240606，或用 `TESSERACT_HOME` 指向它）。构建按导入表复制 `tesseract.exe` 的依赖与英文数据，再逐个核对锁定清单的长度与 SHA-256；版本不同或 `work/studio/bundle/ocr` 留有旧版文件时停止构建。Leptonica、图像编解码库、OpenSSL 等随包依赖的许可文本在 `release/tesseract-licenses/`，构建时按哈希核对后复制到 `THIRD_PARTY/tesseract/licenses/`，锁定清单一并放入作为版本清单。更换 Tesseract 版本时同时更新锁定清单与许可文本。以下尖括号为要替换的参数，不可原样执行：
 
 ```powershell
 $env:COLOR_STUDIO_DIST='<输出目录>'
