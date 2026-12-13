@@ -68,6 +68,8 @@
 - **找不到窗口**：启动游戏，选择对应服务器后刷新窗口列表。
 - **权限不足**：让工具和游戏使用相同权限；游戏以管理员运行时，可用管理员权限重开工具。
 - **窗口已移动或调整大小**：按 F9 停止，再按 F8 按当前窗口重新识别。
+- **启动时提示缺少媒体功能包**：Windows N/KN 版请在“设置 → 系统 → 可选功能 → 添加可选功能”安装“媒体功能包”（Media Feature Pack），重启电脑后再打开。
+- **色码读不出，提示路径里有不支持的文字**：把整个 ColorStudio 文件夹移到 `D:\ColorStudio` 这类纯英文路径。
 - **反馈问题**：在 [GitHub Issues](https://github.com/MinamiChiwa/mabinogi-mobile-color-studio/issues) 附本次日志，无需为反馈重复使用染色剂。
 
 数据通常保存在程序旁的 `data`；目录不可写时使用 `%LOCALAPPDATA%\MabinogiMobileColorStudio\data`，必要时使用临时目录。手动迁移时请复制实际使用的数据目录。

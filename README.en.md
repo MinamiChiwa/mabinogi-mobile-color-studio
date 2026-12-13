@@ -68,6 +68,8 @@ Update files are fetched through a mirror first and directly from GitHub when th
 - **Game window missing:** open the game, select its server and refresh the window list.
 - **Access denied:** use the same privilege level for the tool and game. If the game runs as administrator, reopen the tool as administrator.
 - **Window moved or resized:** stop with F9, then start with F8 to detect the current window again.
+- **Startup says the Media Feature Pack is missing**: on Windows N/KN editions, open Settings > System > Optional features > Add an optional feature, install "Media Feature Pack" and restart the PC.
+- **HEX codes cannot be read and the path is reported as unsupported**: move the whole ColorStudio folder to an English-only path such as `D:\ColorStudio`.
 - **Report a problem:** attach the session log to [GitHub Issues](https://github.com/MinamiChiwa/mabinogi-mobile-color-studio/issues). You do not need another dye round just to report it.
 
 Data normally lives in `data` beside the app. If that folder is not writable, the app uses `%LOCALAPPDATA%\MabinogiMobileColorStudio\data`, or a temporary folder when necessary. For a manual move, copy the data folder actually in use.

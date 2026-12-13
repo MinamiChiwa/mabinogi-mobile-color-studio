@@ -20,6 +20,11 @@ if __name__ == '__main__' and '--native-preflight' in sys.argv:
 
 
 def main():
+    # Windows N/KN 缺少媒体功能包时 OpenCV 无法加载；先说明原因，不让界面导入时报 DLL 错误。
+    from media_features import opencv_unavailable, report_missing_media_features
+    if opencv_unavailable() == 'media_features':
+        report_missing_media_features()
+        return 4
     from PySide6.QtCore import Qt, QUrl
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine

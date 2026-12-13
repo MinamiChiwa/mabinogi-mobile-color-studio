@@ -31,6 +31,14 @@ while todo:
 (ocr/'tessdata').mkdir(exist_ok=True)
 traineddata=source/'tessdata/eng.traineddata';bundled_traineddata=ocr/'tessdata/eng.traineddata'
 if traineddata.resolve()!=bundled_traineddata.resolve():shutil.copy2(traineddata,bundled_traineddata)
+# Only the locked Tesseract build is distributed; a different installer version
+# or files left from an older build stop the build instead of shipping silently.
+import ocr_bundle
+tesseract_lock=ocr_bundle.load_lock(workspace/'release/tesseract-lock.json')
+try:ocr_bundle.verify_bundle(ocr,tesseract_lock)
+except ValueError as exc:
+    raise SystemExit(f'{exc}. Install Tesseract {tesseract_lock["version"]} from {tesseract_lock["distribution"]["url"]}'
+                     f' and delete {ocr} if it still holds files from another version.')
 out=Path(__import__('os').environ.get('COLOR_STUDIO_DIST',str(workspace/'outputs/release')))
 trust_path=__import__('os').environ.get('COLOR_STUDIO_UPDATE_PUBLIC_KEYS')
 trust_args=[]
@@ -81,6 +89,8 @@ for package_name in ('cryptography','packaging','httpx','httpcore','anyio','cert
             if src.is_file():
                 destination=licenses/package_name/Path(file).name;destination.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,destination)
 if (source/'doc').exists():shutil.copytree(source/'doc',licenses/'tesseract',dirs_exist_ok=True)
+# Leptonica, image codecs, OpenSSL and the other libraries bundled with Tesseract.
+ocr_bundle.copy_licenses(tesseract_lock,workspace/'release',licenses/'tesseract')
 # The PySide6 wheels only carry a commercial-licence reference; the open-source
 # terms used here are LGPL-3.0, with Qt loaded as separate, replaceable DLLs.
 qt_version=importlib.metadata.version('PySide6')
