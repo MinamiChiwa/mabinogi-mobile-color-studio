@@ -380,7 +380,8 @@ def _swatch_distance(value,samples):
 
 
 def read_codes(image,cards,markers=None,enabled=None, *,
-               deadline=None,clock=time.monotonic,check=lambda:None,text_fallback=None,fallback_diagnostics=None):
+               deadline=None,clock=time.monotonic,check=lambda:None,text_fallback=None,fallback_diagnostics=None,
+               candidate_diagnostics=None):
     """Read actual HEX values within an optional shared observation deadline."""
     _check_ocr_deadline(deadline,clock,check)
     def read_text(reader,*args,**kwargs):
@@ -476,6 +477,10 @@ def read_codes(image,cards,markers=None,enabled=None, *,
         # Require a close swatch match; a plausible six-digit OCR string alone
         # must not turn a low-nibble misread into a successful HEX check.
         value=candidates[0][1] if candidates and candidates[0][0]<3 else None
+        if candidate_diagnostics is not None:
+            candidate_diagnostics.append(dict(card_index=index,
+                best_text=candidates[0][1] if candidates else None,
+                best_swatch_distance=float(candidates[0][0]) if candidates else None))
         out.append(value)
     _check_ocr_deadline(deadline,clock,check)
     return out

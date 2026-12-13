@@ -10,7 +10,7 @@ from color_matching import MATCHING_POLICY
 from refinement_policy import RefinementPolicy,compare_refinement,recovery_rank
 from .same_session_dye_planner import (normalize_target_rules,bind_planning_context,assess_feedback,
     plan_from_checkpoint,validate_plan_reference,assess_native_feedback,_frames,EARLY_TIMER_GRACE_SECONDS,EXECUTION_RESERVE_SECONDS,
-    audit_candidate_endpoint,observation_reference_fingerprint,_fresh)
+    audit_candidate_endpoint,observation_reference_fingerprint,_fresh,screenshot_confirmed)
 from .read_dye_input_backend import input_backend_binding
 from .project_closed_loop_io import validate_research_gesture,validate_retry_reset_route,InputNotStarted
 from .dye_visual_readiness import VisualNotReady
@@ -84,10 +84,9 @@ def run_goal_loop(io,session,settings,rules,*,engineering_deadline,clock=time.mo
     io.timer_grace_until=timer_grace_until
     def emit(name,**data):event(dict(event=name,at_monotonic=clock(),**data))
     def complete_screenshot(cp,frames):
-        colors=list(cp['client_hex'])
-        return bool(frames and len(frames)==2 and all(frame.get('screenshot_hex',frame['hex'])==colors
-            and frame.get('hex_source',['screenshot']*count)==['screenshot']*count
-            and frame.get('screenshot_hex_verified',True) is True for frame in frames))
+        # Both frames verify every card by HEX text or swatch (at least one card by
+        # text), the same rule as the session gate.
+        return bool(frames and len(frames)==2 and all(screenshot_confirmed(cp,frame) for frame in frames))
     def current_reference_fresh():
         if current is None or not current.get('frames'):return False
         try:_fresh(clock(),current['frames'],current['checkpoint']);return True
@@ -1576,6 +1575,9 @@ def run_goal_loop(io,session,settings,rules,*,engineering_deadline,clock=time.mo
             raise
     try:
         guard();visual_end=min(end,clock()+EARLY_TIMER_GRACE_SECONDS)
+        # Publish why card verification has not passed; a covering window or OCR
+        # timeouts that persist end the wait early instead of at the deadline.
+        repeated_reason=None;repeated=0
         for attempt in range(120):
             if clock()>=visual_end:raise GoalStop('initial_visual_timeout')
             try:
@@ -1585,13 +1587,24 @@ def run_goal_loop(io,session,settings,rules,*,engineering_deadline,clock=time.mo
                 break
             except (VisualNotReady,TimeoutError) as exc:
                 guard()
+                reason=getattr(exc,'verification_reason',None)
+                if reason is None and type(exc).__name__=='FrameReadTimeout':reason='ocr_timeout'
+                if reason is not None:
+                    result['stop_detail']=reason
+                    if getattr(exc,'verification',None) is not None:result['verification_failure']=copy.deepcopy(exc.verification)
+                kind=reason.split('.')[0] if reason else None
+                repeated=repeated+1 if kind is not None and kind==repeated_reason else 1
+                repeated_reason=kind
                 if clock()>=visual_end:raise GoalStop('initial_visual_timeout')
                 result['initial_visual_retries']+=1
                 result['initial_layout_diagnostic']=getattr(exc,'layout_diagnostic',None)
                 emit('initial_visual_wait',attempt=attempt+1,error=str(exc),waiting_deadline=visual_end,
-                    layout_diagnostic=result['initial_layout_diagnostic'])
+                    layout_diagnostic=result['initial_layout_diagnostic'],wait_reason=reason)
+                if kind=='occluded' and repeated>=3 or kind=='ocr_timeout' and repeated>=4:
+                    raise GoalStop('initial_visual_timeout')
                 pause(min(.25,max(0.,visual_end-clock())))
         else:raise GoalStop('initial_visual_timeout')
+        result.pop('stop_detail',None);result.pop('verification_failure',None)
         geometry=InputGeometry(cp['board'],cp['local_size'],'windows_legacy_mouse_pixels',cp.get('pixel_mapping'))
         context=bind_planning_context(session,cp,geometry,settings,wheel_delta_per_step=1.,calibration_evidence=dict(
             source='native_live_repeated_input_backend',viewport_origin=backend_binding['viewport_origin'],
@@ -1656,11 +1669,15 @@ def run_goal_loop(io,session,settings,rules,*,engineering_deadline,clock=time.mo
     except (ValueError,OSError,RuntimeError,KeyError) as exc:
         invalidate_current()
         result.update(stop_reason='observation_failed',error=type(exc).__name__+': '+str(exc))
+        detail=getattr(exc,'capability_reason',None) or getattr(exc,'verification_reason',None)
+        if detail is not None:result['stop_detail']=detail
+        if getattr(exc,'verification',None) is not None:result['verification_failure']=copy.deepcopy(exc.verification)
         if isinstance(exc,(VisualNotReady,OSError,RuntimeError)):recover_best_failure('recoverable_observation')
     except Exception as exc:
         invalidate_current()
+        from run_stop import exception_detail
         result.update(stop_reason='internal_error',error=type(exc).__name__+': '+str(exc),
-                      error_traceback=traceback.format_exc())
+                      stop_detail=exception_detail(exc),error_traceback=traceback.format_exc())
     finally:
         if retry_requested is not None:io.retry_check=previous_retry_check
         try:io.release()

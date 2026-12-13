@@ -15,6 +15,59 @@ def last_verified_display(data):
     return dict(label='上次实测（当前未确认）',colors=list(colors),deltas=deltas,accepted=False,current=False)
 
 
+# Causes of a screenshot verification or observation that did not pass; a
+# code may carry a 1-based region number (hex_mismatch.2), kept in diagnostics.
+VERIFICATION_TEXT={
+    'occluded':('色卡被其他窗口挡住',
+        '染色画面上方有其他窗口挡住了色卡，本轮未发送操作。请移开遮挡的窗口后重新开始。'),
+    'ocr_timeout':('色码识别超时',
+        '电脑较忙，色码文字来不及识别完，本轮未发送操作。请关闭占用较大的程序后重新开始。'),
+    'ocr_unread':('未读出色卡色码',
+        '截图里的色码文字没有识别出来，本轮未发送操作。请保持染色画面完整清晰后重新开始。'),
+    'hex_mismatch':('色码核对不一致',
+        '截图读出的色码与游戏数据不同，本轮未发送操作。请关闭画面滤镜后重新开始。'),
+    'swatch_mismatch':('色块颜色有偏差',
+        '截图里的色块与色码相差过大，本轮未发送操作。请关闭画面滤镜、HDR 或夜间模式后重新开始。'),
+    'display_scale':('显示缩放导致画面尺寸不一致',
+        '截图尺寸与游戏画面像素不符。请还原游戏窗口，寻色期间不要更改显示缩放，然后重新开始。'),
+}
+# Session checks after preparation that name their own cause.
+UNAVAILABLE_TEXT={
+    'window_context':('未能核对游戏窗口',
+        '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。'),
+    'input_backend':('未能核对游戏输入方式',
+        '游戏的输入状态前后读取不一致，例如正在切换界面或加载。请回到游戏普通界面后重试。'),
+    'process_changed':('游戏进程已变化',
+        '核对期间游戏退出或重新启动。请重新选择游戏窗口后再开始。'),
+}
+
+# Guidance while the cards are still being verified.
+VERIFICATION_WAIT_TEXT={
+    'occluded':
+        '色卡被其他窗口挡住，请移开遮挡的窗口；工具正在重新核对色卡。F9 可停止。',
+    'ocr_timeout':
+        '色码识别较慢，请关闭占用较大的程序；工具正在重新核对色卡。F9 可停止。',
+    'ocr_unread':
+        '暂未读出色卡色码，请保持染色画面完整清晰；工具正在重新核对色卡。F9 可停止。',
+    'hex_mismatch':
+        '截图色码与游戏数据暂不一致，请关闭画面滤镜；工具正在重新核对色卡。F9 可停止。',
+    'swatch_mismatch':
+        '色块颜色与色码有偏差，请关闭画面滤镜、HDR 或夜间模式；工具正在重新核对色卡。F9 可停止。',
+}
+
+
+def verification_wait_text(code):
+    """Waiting guidance for a verification cause; None when unknown."""
+    if not isinstance(code,str):return None
+    return VERIFICATION_WAIT_TEXT.get(code.split('.')[0])
+
+
+def verification_text(code):
+    """Title and guidance for a verification cause such as ``hex_mismatch.2``; None when unknown."""
+    if not isinstance(code,str):return None
+    return VERIFICATION_TEXT.get(code.split('.')[0])
+
+
 def candidate_reason_text(reason):
     """Explain selection rejections without displaying internal exception text."""
     if reason in ('insufficient_protected_time','candidate_compile_timeout'):
@@ -84,6 +137,13 @@ def result_text(data):
         return ('未能唯一绑定染色板','检测到多个活动色板候选。请确认只打开了一个染色板，并附上诊断记录。')
     if reason=='no_active_palette_timeout':
         return ('等待染色界面超时','等待期间未找到已验证的活动染色板，本轮没有发送操作。')
+    if reason in ('initial_visual_timeout','observation_failed') and verification_text(data.get('stop_detail')):
+        return verification_text(data['stop_detail'])
+    if reason=='read_failure_limit':
+        category=data.get('unavailable_reason')
+        if category not in (None,'preparation'):
+            return result_text(dict(data,stop_reason='unavailable'))
+        return ('游戏数据连续读取失败','多次读取本局色板与窗口状态都没有成功，已停止，本轮没有发送操作；详细原因已写入诊断记录。')
     if reason=='initial_visual_timeout':
         return ('本局色卡布局识别未完成','已检测到本局染色板，但色卡或取色点未完成截图核对，本轮未发送操作。截图与分割诊断已保存，请以游戏当前画面为准。')
     if reason=='user_candidate_observed' and data.get('verified'):
@@ -128,6 +188,8 @@ def result_text(data):
             return ('文字识别组件缺失','请重新解压完整安装包，并保留旁边的 _internal 文件夹。')
         if category in ('ocr.componentInvalid','ocr_assets'):
             return ('文字识别组件不可用','文字识别组件无法启动或响应过慢。请关闭占用较大的程序后重试；仍不可用时请重新解压完整安装包。')
+        if category in UNAVAILABLE_TEXT:return UNAVAILABLE_TEXT[category]
+        if category=='display_scale':return VERIFICATION_TEXT['display_scale']
         if category=='coordinate_mapping':
             return ('窗口坐标映射未完成','已记录游戏内部尺寸、物理窗口尺寸及缩放信息，请查看诊断记录。')
         if category=='window_measurement':

@@ -12,6 +12,7 @@ from threading import Lock
 from pefile import PEFormatError
 
 from .build_adapters import BuildAdapter, BuildUnsupported, UNITY_LAYOUT, select_adapter
+from .frame_verification import independently_verified
 from .il2cpp_discovery import Build
 from .managed_layout_contract import CONTRACT_ID, LAYOUTS
 
@@ -170,9 +171,8 @@ def enable_session_input(backend, baseline, observation, frames):
             or not isinstance(colors, list) or len(colors) not in (2, 3)
             or any(not isinstance(color,str) or not re.fullmatch('#[0-9A-F]{6}',color) for color in colors)
             or not isinstance(frames, list) or len(frames) != 2
-            or any(frame.get('screenshot_hex_verified') is not True
-                   or frame.get('screenshot_hex') != colors
-                   or frame.get('hex_source') != ['screenshot'] * len(colors) for frame in frames)):
+            # Every card verified by text or swatch, at least one by text (see frame_verification).
+            or any(not independently_verified(frame, colors) for frame in frames)):
         raise ValueError('Adaptive build requires passive model and independent screenshot HEX verification')
     backend._adaptive_input_session = (backend.adapter, identity, token)
 
