@@ -18,7 +18,7 @@ Window {
     readonly property int padBottom: 14
 
     // ---- V2 统一区块高度（单一来源，改这里就够）----
-    readonly property int appBarH: root.narrow ? 42 + actionsRow.implicitHeight : 40
+    readonly property int appBarH: root.headerWrap ? 42 + actionsRow.implicitHeight : 40
     readonly property int envBarH: root.narrow ? 86 : 46
     readonly property int noteH: 12
     readonly property int runBarH: root.threeCol ? 108 : runStack.implicitHeight + 22
@@ -81,6 +81,9 @@ Window {
     }
     readonly property bool narrow: root.width <= 560
     readonly property bool tiny: root.width < 400
+    // 顶栏操作按钮在品牌区与窗口控制之间排不下一行时换到第二行（窄屏或文字较长的语言）。
+    readonly property bool headerWrap: root.narrow
+        || brandRow.width + 12 + actionsRow.oneLineWidth + 6 + windowControls.width > appBar.width
 
     width: Math.min(1280, Screen.desktopAvailableWidth - 60)
     height: Math.min(752, Screen.desktopAvailableHeight - 80)
@@ -138,6 +141,7 @@ Window {
 
                 // ================= AppBar（高 40） =================
                 Item {
+                    id: appBar
                     objectName: 'appBar'
                     Layout.fillWidth: true
                     // 窄屏时操作按钮换到第二行（原型 .appbar{flex-wrap:wrap}）
@@ -150,7 +154,7 @@ Window {
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: Math.max(0, parent.width - windowControls.width
-                                        - (root.narrow ? 0 : actionsRow.width + 6) - 40)
+                                        - (root.headerWrap ? 0 : actionsRow.width + 6) - 40)
                         z: -1
 
                         DragHandler {
@@ -218,13 +222,23 @@ Window {
 
                     Flow {
                         id: actionsRow
-                        // 窄屏按可用宽度换行，保留各语言按钮的完整文字。
-                        anchors.right: root.narrow ? parent.right : windowControls.left
-                        anchors.rightMargin: root.narrow ? 0 : 6
-                        anchors.top: root.narrow ? brandRow.bottom : parent.top
-                        anchors.topMargin: root.narrow ? 2 : 5
-                        width: root.narrow ? parent.width : implicitWidth
+                        // 排得下时一行排在窗口控制左侧；排不下时换到第二行，按可用宽度换行，
+                        // 保留各语言按钮的完整文字。一行时宽度取各按钮之和：Flow 的
+                        // implicitWidth 依赖自身宽度，绑定回 width 会收缩成每行一个按钮。
+                        anchors.right: root.headerWrap ? parent.right : windowControls.left
+                        anchors.rightMargin: root.headerWrap ? 0 : 6
+                        anchors.top: root.headerWrap ? brandRow.bottom : parent.top
+                        anchors.topMargin: root.headerWrap ? 2 : 5
+                        width: root.headerWrap ? parent.width : oneLineWidth
                         spacing: 6
+                        readonly property real oneLineWidth: {
+                            var total = 0, count = 0
+                            for (var i = 0; i < children.length; ++i) {
+                                var item = children[i]
+                                if (item.visible && item.width > 0) { total += item.width; ++count }
+                            }
+                            return total + Math.max(0, count - 1) * spacing
+                        }
 
                         // 主题与操作按钮统一为 30 像素高，随 Flow 一起换行。
                         Item {

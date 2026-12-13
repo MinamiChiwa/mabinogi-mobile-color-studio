@@ -87,6 +87,49 @@ def test_main_window_loads_without_warnings(qapp, make_host):
     assert warnings == []
 
 
+def test_header_actions_stay_in_one_row_or_wrap_above_environment_bar(qapp, make_host):
+    """Wide windows keep the header buttons in one row; narrow ones wrap them, never over the next bar."""
+    from PySide6.QtCore import QUrl
+    from PySide6.QtQml import QQmlApplicationEngine
+    from qt_ui import QML_DIR
+
+    host = make_host()
+    engine = QQmlApplicationEngine()
+    engine.addImportPath(str(QML_DIR))
+    for name, value in [('uiState', host.state), ('bridge', host.bridge), ('launchVisible', False)]:
+        engine.rootContext().setContextProperty(name, value)
+    engine.load(QUrl.fromLocalFile(str(QML_DIR / 'Main.qml')))
+    window = engine.rootObjects()[0]
+
+    def items(item):
+        yield item
+        for child in item.childItems():
+            yield from items(child)
+
+    def layout(width):
+        found = {v.objectName(): v for v in items(window.contentItem())}
+        rects = []
+        for name, item in found.items():
+            if name == 'themeBtn' or name.startswith('hdrBtn_'):
+                point = item.mapToScene(item.boundingRect().topLeft())
+                rects.append((point.x(), point.y(), item.width(), item.height()))
+        env_top = found['envBar'].mapToScene(found['envBar'].boundingRect().topLeft()).y()
+        return rects, env_top
+
+    def settled(width):
+        rects, env_top = layout(width)
+        return rects and all(y + h <= env_top and x + w <= width for x, y, w, h in rects)
+
+    for width in (1280, 360):
+        window.setWidth(width)
+        window.setHeight(752)
+        window.show()
+        assert wait_until(qapp, lambda: settled(width)), (width, layout(width))
+        if width == 1280:
+            assert len({y for _, y, _, _ in layout(width)[0]}) == 1
+    window.hide()
+
+
 def test_close_while_searching_stops_first_then_quits(qapp, make_host, quits):
     host = make_host()
     host.busy, host.runner = True, FakeRunner()
