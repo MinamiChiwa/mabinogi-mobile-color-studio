@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import itertools, re, sys, os, shutil, subprocess, io, shlex, time
+import itertools, re, sys, os, shutil, subprocess, io, shlex, time, threading
 import unicodedata
 from collections import Counter
 from functools import lru_cache
@@ -14,69 +14,151 @@ from marker_geometry import refine_marker_center
 
 OCR_AVAILABLE = None
 OCR_CONFIG = ''
+# Tesseract runs in its own folder and receives tessdata as a relative path.
+# The program parses its command line in the ANSI code page, so characters of
+# the installation path that the system encoding cannot represent never reach it.
+OCR_CWD = None
+# Per-call OCR allowance and the per-frame reading scale, set from the measured
+# warm-up so a slow computer is not cut off by fixed limits.
+OCR_TIMEOUT = 2.
+OCR_TIME_SCALE = 1.
+OCR_WARMUP = None
+_OCR_STATS = threading.local()
+_OCR_LOCK = threading.Lock()
+OCR_MESSAGES = {
+    'ocr.componentMissing': '文字识别组件缺失，请使用完整安装包。',
+    'ocr.componentInvalid': '文字识别组件不可用，请修复 Tesseract 后再开始染色采样。',
+    'ocr.pathUnreadable': '文字识别组件读不到所在路径：程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。',
+    'ocr.componentSlow': '文字识别组件响应过慢：20 秒内没有完成识别。请关闭占用较大的程序后重试。',
+}
 
-def _ocr_probe(args,*,check=None):
+
+class OcrUnavailable(RuntimeError):
+    """OCR is missing or unusable; ``capability_reason`` is a stable cause code."""
+    def __init__(self, reason, message=None):
+        self.capability_reason = reason
+        super().__init__(message or OCR_MESSAGES[reason])
+
+
+def ocr_counters():
+    """This thread's (timeouts, OCR calls, empty results), compared by difference per card."""
+    return (getattr(_OCR_STATS,'timeouts',0),getattr(_OCR_STATS,'calls',0),getattr(_OCR_STATS,'empty',0))
+
+
+def _count(name):
+    setattr(_OCR_STATS,name,getattr(_OCR_STATS,name,0)+1)
+
+
+def ocr_time_scale():
+    return OCR_TIME_SCALE
+
+
+def _ocr_probe(args,*,check=None,input=None,cwd=None,timeout=5):
     flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
-    if check is None:return subprocess.run(args,capture_output=True,timeout=5,creationflags=flags)
-    check();end=time.monotonic()+5
-    process=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=flags)
+    if check is None:return subprocess.run(args,input=input,capture_output=True,timeout=timeout,creationflags=flags,cwd=cwd)
+    check();end=time.monotonic()+timeout
+    process=subprocess.Popen(args,stdin=subprocess.PIPE if input is not None else None,
+        stdout=subprocess.PIPE,stderr=subprocess.PIPE,creationflags=flags,cwd=cwd)
     try:
+        pending=input
         while True:
             check();remaining=end-time.monotonic()
-            if remaining<=0:raise subprocess.TimeoutExpired(args,5)
-            try:stdout,stderr=process.communicate(timeout=min(.05,remaining));break
-            except subprocess.TimeoutExpired:continue
+            if remaining<=0:raise subprocess.TimeoutExpired(args,timeout)
+            try:stdout,stderr=process.communicate(input=pending,timeout=min(.05,remaining));break
+            except subprocess.TimeoutExpired:pending=None;continue
         check();return subprocess.CompletedProcess(args,process.returncode,stdout,stderr)
     except BaseException:
         if process.poll() is None:process.kill()
         process.communicate();raise
 
 
+def _path_encodable(path):
+    """Whether the folder can be written in the current ANSI code page."""
+    if os.name!='nt':return True
+    try:str(path).encode('mbcs',errors='strict');return True
+    except (UnicodeEncodeError,LookupError):return False
+
+
+def _warmup_png():
+    image=Image.new('L',(96,32),255)
+    buffer=io.BytesIO();image.save(buffer,format='PNG')
+    return buffer.getvalue()
+
+
+def _calibrate(seconds):
+    """Widen the per-call limit (2-10 s) and frame reading time from one warm OCR call."""
+    global OCR_TIMEOUT, OCR_TIME_SCALE
+    steady=max(0.,float(seconds))
+    OCR_TIMEOUT=min(10.,max(2.,6*steady))
+    OCR_TIME_SCALE=min(4.,max(1.,steady/.35))
+
+
 def configure_ocr(strict=False,*,check=None):
-    """Check the OCR executable and English data before a timed capture."""
-    global OCR_AVAILABLE, OCR_CONFIG
-    OCR_CONFIG = ''
-    root=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))
-    candidates=[root/'ocr/tesseract.exe',
-                root/'bundle/ocr/tesseract.exe',
-                Path(__file__).resolve().parents[2]/'outputs/dependencies/ocr/tesseract.exe']
-    if os.environ.get('TESSERACT_HOME'):
-        candidates.append(Path(os.environ['TESSERACT_HOME'])/'tesseract.exe')
-    candidates.append(Path('C:/Program Files/Tesseract-OCR/tesseract.exe'))
-    found=shutil.which('tesseract')
-    if found:candidates.append(Path(found))
-    found_candidate=False
-    checked=set()
-    for exe in candidates:
-        if check is not None:check()
-        try:
-            resolved=exe.resolve()
-            if resolved in checked or not exe.is_file():continue
-        except OSError:
-            continue
-        checked.add(resolved);found_candidate=True
-        try:
-            data_dir=exe.parent/'tessdata'
-            data_args=['--tessdata-dir',str(data_dir)] if (data_dir/'eng.traineddata').is_file() else []
-            # --list-langs includes the installation path in its header, whose
-            # encoding can follow the Windows locale. Only the ASCII language
-            # identifiers matter; decoding that header as UTF-8 can reject a
-            # working installation. Avoid pytesseract's process-global cache
-            # too: a failed executable must not poison the next candidate.
-            probe=_ocr_probe([str(exe),'--list-langs',*data_args],check=check)
-            if probe.returncode!=0 or b'eng' not in [line.strip() for line in probe.stdout.splitlines()]:continue
-        except InterruptedError:raise
-        except (OSError,subprocess.TimeoutExpired):
-            continue
-        pytesseract.pytesseract.tesseract_cmd=str(exe)
-        OCR_CONFIG=f'--tessdata-dir "{data_dir}"' if data_args else ''
-        OCR_AVAILABLE = True
-        return True
-    OCR_AVAILABLE = False
+    """Check the OCR executable and English data, then warm it up before a timed capture."""
+    global OCR_AVAILABLE, OCR_CONFIG, OCR_CWD, OCR_WARMUP
+    with _OCR_LOCK:
+        OCR_CONFIG = '';OCR_CWD = None
+        root=Path(getattr(sys,'_MEIPASS',Path(__file__).parent))
+        candidates=[root/'ocr/tesseract.exe',
+                    root/'bundle/ocr/tesseract.exe',
+                    Path(__file__).resolve().parents[2]/'outputs/dependencies/ocr/tesseract.exe']
+        if os.environ.get('TESSERACT_HOME'):
+            candidates.append(Path(os.environ['TESSERACT_HOME'])/'tesseract.exe')
+        candidates.append(Path('C:/Program Files/Tesseract-OCR/tesseract.exe'))
+        found=shutil.which('tesseract')
+        if found:candidates.append(Path(found))
+        failure=None
+        checked=set()
+        for exe in candidates:
+            if check is not None:check()
+            try:
+                resolved=exe.resolve()
+                if resolved in checked or not exe.is_file():continue
+            except OSError:
+                continue
+            checked.add(resolved)
+            directory=exe.parent
+            local_data=(directory/'tessdata'/'eng.traineddata').is_file()
+            data_args=['--tessdata-dir','tessdata'] if local_data else []
+            cwd=str(directory) if local_data else None
+            broken='ocr.componentInvalid' if _path_encodable(directory) else 'ocr.pathUnreadable'
+            try:
+                # --list-langs includes the installation path in its header, whose
+                # encoding can follow the Windows locale. Only the ASCII language
+                # identifiers matter; decoding that header as UTF-8 can reject a
+                # working installation. Avoid pytesseract's process-global cache
+                # too: a failed executable must not poison the next candidate.
+                probe=_ocr_probe([str(exe),'--list-langs',*data_args],check=check,cwd=cwd,timeout=20)
+                if probe.returncode!=0 or b'eng' not in [line.strip() for line in probe.stdout.splitlines()]:
+                    failure=broken;continue
+                # The first start is often slowed by antivirus scanning: warm up
+                # once, then size the time limits from the steady second call.
+                args=[str(exe),'stdin','stdout','-l','eng',*data_args,'--psm','7']
+                started=time.monotonic()
+                first=_ocr_probe(args,check=check,input=_warmup_png(),cwd=cwd,timeout=20)
+                cold=time.monotonic()-started;started=time.monotonic()
+                second=_ocr_probe(args,check=check,input=_warmup_png(),cwd=cwd,timeout=20)
+                steady=time.monotonic()-started
+                if first.returncode!=0 or second.returncode!=0:
+                    failure=broken;continue
+            except InterruptedError:raise
+            except subprocess.TimeoutExpired:
+                failure='ocr.componentSlow';continue
+            except OSError:
+                failure=broken;continue
+            _calibrate(steady)
+            OCR_WARMUP=dict(cold_seconds=round(cold,3),steady_seconds=round(steady,3),
+                            timeout_seconds=OCR_TIMEOUT,time_scale=OCR_TIME_SCALE)
+            pytesseract.pytesseract.tesseract_cmd=str(exe)
+            OCR_CONFIG='--tessdata-dir tessdata' if data_args else ''
+            OCR_CWD=cwd
+            OCR_AVAILABLE = True
+            return True
+        OCR_AVAILABLE = False
     if strict:
-        message=('文字识别组件不可用，请修复 Tesseract 后再开始染色采样。'
-                 if found_candidate else '文字识别组件缺失，请使用完整安装包。')
-        raise RuntimeError(message)
+        reason=failure or 'ocr.componentMissing'
+        # A slow component is still a usable installation; keep its reason code stable.
+        raise OcrUnavailable('ocr.componentInvalid' if reason=='ocr.componentSlow' else reason,OCR_MESSAGES[reason])
     return False
 
 def _check_ocr_deadline(deadline, clock, check):
@@ -90,7 +172,7 @@ def _check_ocr_deadline(deadline, clock, check):
 
 def _ocr_text(image, *, lang='eng', config='', timeout=2,
               deadline=None, clock=time.monotonic, check=lambda:None):
-    """Use binary pipes so OCR never depends on temporary-file path encoding."""
+    """Use binary pipes and the OCR folder as working directory, so OCR never depends on path encoding."""
     if not isinstance(image, Image.Image):image=Image.fromarray(image)
     buffer=io.BytesIO()
     image.save(buffer,format='PNG')
@@ -104,7 +186,7 @@ def _ocr_text(image, *, lang='eng', config='', timeout=2,
     remaining=_check_ocr_deadline(deadline,clock,check)
     process_timeout=timeout if remaining is None else min(timeout,remaining)
     try:
-        result=subprocess.run(args,input=buffer.getvalue(),capture_output=True,
+        result=subprocess.run(args,input=buffer.getvalue(),capture_output=True,cwd=OCR_CWD,
             timeout=process_timeout,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     finally:
         _check_ocr_deadline(deadline,clock,check)
@@ -113,30 +195,47 @@ def _ocr_text(image, *, lang='eng', config='', timeout=2,
     return result.stdout.decode('utf-8',errors='replace')
 
 
-def _tesseract(image, config, timeout=2, *,
+def _tesseract(image, config, timeout=None, *,
                deadline=None, clock=time.monotonic, check=lambda:None):
-    """Return OCR text, degrading to an empty result when Tesseract is absent."""
+    """Return OCR text, degrading to an empty result when Tesseract is absent.
+
+    Timeouts and empty reads are counted separately (``ocr_counters``); a
+    timeout is retried once with a doubled allowance when the shared
+    observation deadline still leaves room for it.
+    """
     global OCR_AVAILABLE
     if OCR_AVAILABLE is False:
         return ''
-    try:
-        budget={} if deadline is None else dict(deadline=deadline,clock=clock,check=check)
-        text = _ocr_text(image, lang='eng', config=' '.join(filter(None,(OCR_CONFIG,config))), timeout=timeout,**budget).strip()
-        OCR_AVAILABLE = True
-        return text
-    except TimeoutError:
-        # Observation expiry is a stage outcome, not a missing OCR runtime.
-        raise
-    except (pytesseract.TesseractNotFoundError, OSError):
-        OCR_AVAILABLE = False
-        return ''
-    except (pytesseract.TesseractError, UnicodeDecodeError, subprocess.TimeoutExpired):
-        # An unreadable frame or localized subprocess diagnostic must not
-        # disable every subsequent OCR attempt in this session.
-        return ''
-    except RuntimeError as exc:
-        if 'timeout' not in str(exc).lower():raise
-        return ''
+    allowance=OCR_TIMEOUT if timeout is None else max(float(timeout),OCR_TIMEOUT)
+    budget={} if deadline is None else dict(deadline=deadline,clock=clock,check=check)
+    for attempt in range(2):
+        _count('calls')
+        try:
+            text = _ocr_text(image, lang='eng', config=' '.join(filter(None,(OCR_CONFIG,config))), timeout=allowance,**budget).strip()
+            OCR_AVAILABLE = True
+            if not text:_count('empty')
+            return text
+        except TimeoutError:
+            # Observation expiry is a stage outcome, not a missing OCR runtime.
+            raise
+        except (pytesseract.TesseractNotFoundError, OSError):
+            OCR_AVAILABLE = False
+            return ''
+        except subprocess.TimeoutExpired:
+            _count('timeouts')
+            if attempt or deadline is not None and float(deadline)-clock()<allowance*2:
+                return ''
+            allowance*=2
+        except (pytesseract.TesseractError, UnicodeDecodeError):
+            # An unreadable frame or localized subprocess diagnostic must not
+            # disable every subsequent OCR attempt in this session.
+            _count('empty')
+            return ''
+        except RuntimeError as exc:
+            if 'timeout' not in str(exc).lower():raise
+            _count('timeouts')
+            return ''
+    return ''
 
 def normalize_hex(value):
     s=value.strip().upper().lstrip('#')

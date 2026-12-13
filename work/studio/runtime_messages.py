@@ -204,3 +204,41 @@ for _axis, _cn, _tw, _en in ((0, '横向', '橫向', 'horizontal'), (1, '纵向'
         ERROR_SOURCE[f'{_technical} {_axis}'] = _source
         EN[_source] = f'{_reason_en} {_en} repeat period. Atlas reconstruction stopped.'
         TW[_source] = f'色板{_tw}{_reason_tw}，未繼續拼圖。'
+
+# OCR component and cross-machine diagnostics.
+EN.update({
+    '文字识别组件读不到所在路径：程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。':
+        'The OCR component cannot read its folder: the program folder path contains characters the system encoding cannot represent. Move the whole ColorStudio folder to an English-only path such as D:\\ColorStudio and try again.',
+    '文字识别组件响应过慢：20 秒内没有完成识别。请关闭占用较大的程序后重试。':
+        'The OCR component responded too slowly: recognition did not finish within 20 seconds. Close programs that use heavy resources and try again.',
+    '文字识别组件读不到所在路径':
+        'The OCR component cannot read its folder',
+    '程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。':
+        'The program folder path contains characters the system encoding cannot represent. Move the whole ColorStudio folder to an English-only path such as D:\\ColorStudio and try again.',
+    '文字识别组件缺失':
+        'OCR component missing',
+    '请重新解压完整安装包，并保留旁边的 _internal 文件夹。':
+        'Extract the complete package again and keep the _internal folder next to the program.',
+    '文字识别组件不可用':
+        'OCR component unavailable',
+    '文字识别组件无法启动或响应过慢。请关闭占用较大的程序后重试；仍不可用时请重新解压完整安装包。':
+        'The OCR component could not start or responded too slowly. Close programs that use heavy resources and try again; if it still fails, extract the complete package again.',
+})
+TW.update({
+    '文字识别组件读不到所在路径：程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。':
+        '文字辨識元件讀不到所在路徑：程式資料夾的路徑裡有系統編碼不支援的文字。請把整個 ColorStudio 資料夾移到 D:\\ColorStudio 這類純英文路徑後重試。',
+    '文字识别组件响应过慢：20 秒内没有完成识别。请关闭占用较大的程序后重试。':
+        '文字辨識元件回應過慢：20 秒內沒有完成辨識。請關閉占用較大的程式後重試。',
+    '文字识别组件读不到所在路径':
+        '文字辨識元件讀不到所在路徑',
+    '程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。':
+        '程式資料夾的路徑裡有系統編碼不支援的文字。請把整個 ColorStudio 資料夾移到 D:\\ColorStudio 這類純英文路徑後重試。',
+    '文字识别组件缺失':
+        '文字辨識元件缺失',
+    '请重新解压完整安装包，并保留旁边的 _internal 文件夹。':
+        '請重新解壓縮完整安裝包，並保留旁邊的 _internal 資料夾。',
+    '文字识别组件不可用':
+        '文字辨識元件無法使用',
+    '文字识别组件无法启动或响应过慢。请关闭占用较大的程序后重试；仍不可用时请重新解压完整安装包。':
+        '文字辨識元件無法啟動或回應過慢。請關閉占用較大的程式後重試；仍無法使用時請重新解壓縮完整安裝包。',
+})

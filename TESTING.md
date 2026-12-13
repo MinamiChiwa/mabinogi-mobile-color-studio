@@ -28,6 +28,7 @@ Qt 测试在 `offscreen` 模式下运行，不会弹出窗口、不注册全局�
 | `tests/test_qt_search_surface.py`、`test_qt_color_input.py` | 浮窗按钮、拖动、透明度、读秒与关闭；色码输入绑定、吸管前台切换及失败收尾 |
 | `tests/test_discovery_repair.py`、`test_qt_bundle.py` | 内存扫描遇到瞬态故障时继续；打包时识别不兼容的 ICU DLL，缺少兼容依赖时拒绝交付 |
 | `tests/test_destination_recovery.py`、`test_screenshot_trial_budget.py` | 多区域落点纠偏保持联合目标；每次微调计入反馈与返回成本 |
+| `tests/test_engine_reliability.py` | OCR 在自身目录运行并相对加载识别数据，按预热耗时放宽时限，超时重试一次并与空结果分开计数，路径与过慢各有原因；精准规划缓存不超预算；读取游戏进程的准备失败时关闭句柄 |
 
 ## 写新测试
 
@@ -42,6 +43,7 @@ Qt 测试在 `offscreen` 模式下运行，不会弹出窗口、不注册全局�
 | 场景 | 做法 |
 | --- | --- |
 | 寻色效果、耗时、4K 表现 | 在游戏内分别实测截图寻色与精准寻色，如实记录未测项 |
+| 中文路径与慢电脑的色码识别 | 把程序文件夹放进含中文的路径、或在负载较高的电脑上开始寻色，确认色码能读出；读不出时界面提示移到纯英文路径 |
 | 打包内容 | `python scripts/verify_release.py <包目录> --json <报告>`：字节码与源码一致、QML 完整、未打入 Tk 与个人数据 |
 | 更新资产 | `python scripts/verify_update_assets.py <资产目录> --package <包目录> --public-keys <公钥JSON>` |
 | 真实升级演练 | `python scripts/smoke_frozen_update.py --old-package <旧版包> --assets <新版资产> --keys <对应公钥JSON> --out <空目录>`：在隔离目录完成一次冻结程序升级，覆盖健康检查与首次启动确认；正式资产使用生产公钥 |

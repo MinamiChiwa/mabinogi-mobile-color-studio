@@ -29,6 +29,8 @@ def _prepare(pid,folder,check,hwnd=None):
     try:
         save();check()
         configure_ocr(strict=True,check=check);check()
+        import vision
+        diagnostic['ocr_warmup']=vision.OCR_WARMUP
         timer=prepare_timer_assets();check();glyphs=prepare_hex_assets();check()
         diagnostic['stage']='game_build';save();check()
         backend=CurrentBuildBackend(pid,output_root=folder/'native-captures',check=check)
@@ -76,6 +78,8 @@ def _prepare(pid,folder,check,hwnd=None):
 
 
 def unavailable_reason(error):
+    # Typed causes (for example OCR component failures) name themselves.
+    if getattr(error,'capability_reason',None):return error.capability_reason
     if isinstance(error,ProcessReadDenied):return 'process_access'
     message=str(error)
     if '所选服务器与客户端版本不匹配' in message:return 'server_selection'

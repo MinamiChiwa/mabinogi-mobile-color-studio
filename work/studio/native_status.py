@@ -122,6 +122,12 @@ def result_text(data):
             return ('未能定位游戏模块','已记录目标进程及实际安装路径，请查看诊断记录。')
         if category=='game_build':
             return ('当前游戏版本尚未支持','游戏模块或数据版本与当前适配版本不同，详情已写入诊断记录。')
+        if category=='ocr.pathUnreadable':
+            return ('文字识别组件读不到所在路径','程序文件夹的路径里有系统编码不支持的文字。请把整个 ColorStudio 文件夹移到 D:\\ColorStudio 这类纯英文路径后重试。')
+        if category=='ocr.componentMissing':
+            return ('文字识别组件缺失','请重新解压完整安装包，并保留旁边的 _internal 文件夹。')
+        if category in ('ocr.componentInvalid','ocr_assets'):
+            return ('文字识别组件不可用','文字识别组件无法启动或响应过慢。请关闭占用较大的程序后重试；仍不可用时请重新解压完整安装包。')
         if category=='coordinate_mapping':
             return ('窗口坐标映射未完成','已记录游戏内部尺寸、物理窗口尺寸及缩放信息，请查看诊断记录。')
         if category=='window_measurement':

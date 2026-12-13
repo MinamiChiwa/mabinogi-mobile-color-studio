@@ -14,6 +14,8 @@ python -m pip install pytest pefile==2024.8.26; python -m pytest
 
 若 OCR 不在默认安装目录，按应用设置指定路径。开发环境也不要自动进入染色或套用结果。
 
+OCR 在 Tesseract 自己的目录里运行，`tessdata` 用相对路径传入，程序文件夹路径含系统编码不支持的文字时仍能加载识别数据；确实读不到时报 `ocr.pathUnreadable`，提示移到纯英文路径。每次开始前预热两次，按第二次耗时把单次识别时限放宽到 2–10 秒、每帧读字时限放宽到 1–4 倍；单次超时加倍重试一次。预热耗时写入精准准备记录 `native-preparation.json` 的 `ocr_warmup`。
+
 ## 改动从哪里开始
 
 | 想改什么 | 主要入口 |
