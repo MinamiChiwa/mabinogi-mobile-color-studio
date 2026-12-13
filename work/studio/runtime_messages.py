@@ -242,3 +242,109 @@ TW.update({
     '文字识别组件无法启动或响应过慢。请关闭占用较大的程序后重试；仍不可用时请重新解压完整安装包。':
         '文字辨識元件無法啟動或回應過慢。請關閉占用較大的程式後重試；仍無法使用時請重新解壓縮完整安裝包。',
 })
+
+# Native screenshot verification and session-check causes.
+EN.update({
+    '色卡被其他窗口挡住':
+        'Color cards are covered by another window',
+    '染色画面上方有其他窗口挡住了色卡，本轮未发送操作。请移开遮挡的窗口后重新开始。':
+        'Another window covers the color cards on the dye screen. No input was sent this round. Move the covering window away and start again.',
+    '色码识别超时':
+        'HEX recognition timed out',
+    '电脑较忙，色码文字来不及识别完，本轮未发送操作。请关闭占用较大的程序后重新开始。':
+        'The computer is busy and the HEX text could not be recognized in time. No input was sent this round. Close programs that use heavy resources and start again.',
+    '未读出色卡色码':
+        'Card HEX could not be read',
+    '截图里的色码文字没有识别出来，本轮未发送操作。请保持染色画面完整清晰后重新开始。':
+        'The HEX text in the screenshot was not recognized. No input was sent this round. Keep the dye screen fully visible and clear, then start again.',
+    '色码核对不一致':
+        'HEX check mismatch',
+    '截图读出的色码与游戏数据不同，本轮未发送操作。请关闭画面滤镜后重新开始。':
+        'The HEX read from the screenshot differs from the game data. No input was sent this round. Turn off screen filters and start again.',
+    '色块颜色有偏差':
+        'Swatch color differs',
+    '截图里的色块与色码相差过大，本轮未发送操作。请关闭画面滤镜、HDR 或夜间模式后重新开始。':
+        'The swatch in the screenshot differs too much from its HEX. No input was sent this round. Turn off screen filters, HDR or night mode, then start again.',
+    '显示缩放导致画面尺寸不一致':
+        'Display scaling changed the captured size',
+    '截图尺寸与游戏画面像素不符。请还原游戏窗口，寻色期间不要更改显示缩放，然后重新开始。':
+        'The captured size does not match the game pixels. Restore the game window, do not change display scaling during the search, then start again.',
+    '未能核对游戏窗口':
+        'Could not verify the game window',
+    '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。':
+        'The game window size, position or screen state changed during the check, or several game windows were found. Do not move, resize or minimize the game window and try again; if it still fails, use Screenshot Search.',
+    '未能核对游戏输入方式':
+        'Could not verify the game input path',
+    '游戏的输入状态前后读取不一致，例如正在切换界面或加载。请回到游戏普通界面后重试。':
+        'The game input state differed between reads, for example while switching screens or loading. Return to the normal game screen and try again.',
+    '游戏进程已变化':
+        'The game process changed',
+    '核对期间游戏退出或重新启动。请重新选择游戏窗口后再开始。':
+        'The game exited or restarted during the check. Select the game window again, then start.',
+    '游戏数据连续读取失败':
+        'Game data reads failed repeatedly',
+    '多次读取本局色板与窗口状态都没有成功，已停止，本轮没有发送操作；详细原因已写入诊断记录。':
+        "Repeated reads of this session's palette and window state failed. The search stopped without sending input; details are in the diagnostics.",
+    '色卡被其他窗口挡住，请移开遮挡的窗口；工具正在重新核对色卡。F9 可停止。':
+        'Another window covers the color cards. Move it away; the cards are being checked again. Press F9 to stop.',
+    '色码识别较慢，请关闭占用较大的程序；工具正在重新核对色卡。F9 可停止。':
+        'HEX recognition is slow. Close programs that use heavy resources; the cards are being checked again. Press F9 to stop.',
+    '暂未读出色卡色码，请保持染色画面完整清晰；工具正在重新核对色卡。F9 可停止。':
+        'Card HEX has not been read yet. Keep the dye screen fully visible and clear; the cards are being checked again. Press F9 to stop.',
+    '截图色码与游戏数据暂不一致，请关闭画面滤镜；工具正在重新核对色卡。F9 可停止。':
+        'The screenshot HEX does not match the game data yet. Turn off screen filters; the cards are being checked again. Press F9 to stop.',
+    '色块颜色与色码有偏差，请关闭画面滤镜、HDR 或夜间模式；工具正在重新核对色卡。F9 可停止。':
+        'Swatch colors differ from their HEX. Turn off screen filters, HDR or night mode; the cards are being checked again. Press F9 to stop.',
+})
+TW.update({
+    '色卡被其他窗口挡住':
+        '色卡被其他視窗擋住',
+    '染色画面上方有其他窗口挡住了色卡，本轮未发送操作。请移开遮挡的窗口后重新开始。':
+        '染色畫面上方有其他視窗擋住了色卡，本輪未傳送操作。請移開遮擋的視窗後重新開始。',
+    '色码识别超时':
+        '色碼辨識超時',
+    '电脑较忙，色码文字来不及识别完，本轮未发送操作。请关闭占用较大的程序后重新开始。':
+        '電腦較忙，色碼文字來不及辨識完，本輪未傳送操作。請關閉佔用較大的程式後重新開始。',
+    '未读出色卡色码':
+        '未讀出色卡色碼',
+    '截图里的色码文字没有识别出来，本轮未发送操作。请保持染色画面完整清晰后重新开始。':
+        '截圖裡的色碼文字沒有辨識出來，本輪未傳送操作。請保持染色畫面完整清晰後重新開始。',
+    '色码核对不一致':
+        '色碼核對不一致',
+    '截图读出的色码与游戏数据不同，本轮未发送操作。请关闭画面滤镜后重新开始。':
+        '截圖讀出的色碼與遊戲資料不同，本輪未傳送操作。請關閉畫面濾鏡後重新開始。',
+    '色块颜色有偏差':
+        '色塊顏色有偏差',
+    '截图里的色块与色码相差过大，本轮未发送操作。请关闭画面滤镜、HDR 或夜间模式后重新开始。':
+        '截圖裡的色塊與色碼相差過大，本輪未傳送操作。請關閉畫面濾鏡、HDR 或夜間模式後重新開始。',
+    '显示缩放导致画面尺寸不一致':
+        '顯示縮放導致畫面尺寸不一致',
+    '截图尺寸与游戏画面像素不符。请还原游戏窗口，寻色期间不要更改显示缩放，然后重新开始。':
+        '截圖尺寸與遊戲畫面畫素不符。請還原遊戲視窗，尋色期間不要更改顯示縮放，然後重新開始。',
+    '未能核对游戏窗口':
+        '未能核對遊戲視窗',
+    '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。':
+        '核對時遊戲視窗的尺寸、位置或畫面狀態發生了變化，或同時找到多個遊戲視窗。請不要拖動、縮放或最小化遊戲視窗後重試；仍失敗時可改用截圖尋色。',
+    '未能核对游戏输入方式':
+        '未能核對遊戲輸入方式',
+    '游戏的输入状态前后读取不一致，例如正在切换界面或加载。请回到游戏普通界面后重试。':
+        '遊戲的輸入狀態前後讀取不一致，例如正在切換介面或載入。請回到遊戲普通介面後重試。',
+    '游戏进程已变化':
+        '遊戲程序已變化',
+    '核对期间游戏退出或重新启动。请重新选择游戏窗口后再开始。':
+        '核對期間遊戲退出或重新啟動。請重新選擇遊戲視窗後再開始。',
+    '游戏数据连续读取失败':
+        '遊戲資料連續讀取失敗',
+    '多次读取本局色板与窗口状态都没有成功，已停止，本轮没有发送操作；详细原因已写入诊断记录。':
+        '多次讀取本局色板與視窗狀態都沒有成功，已停止，本輪沒有傳送操作；詳細原因已寫入診斷記錄。',
+    '色卡被其他窗口挡住，请移开遮挡的窗口；工具正在重新核对色卡。F9 可停止。':
+        '色卡被其他視窗擋住，請移開遮擋的視窗；工具正在重新核對色卡。F9 可停止。',
+    '色码识别较慢，请关闭占用较大的程序；工具正在重新核对色卡。F9 可停止。':
+        '色碼辨識較慢，請關閉佔用較大的程式；工具正在重新核對色卡。F9 可停止。',
+    '暂未读出色卡色码，请保持染色画面完整清晰；工具正在重新核对色卡。F9 可停止。':
+        '暫未讀出色卡色碼，請保持染色畫面完整清晰；工具正在重新核對色卡。F9 可停止。',
+    '截图色码与游戏数据暂不一致，请关闭画面滤镜；工具正在重新核对色卡。F9 可停止。':
+        '截圖色碼與遊戲資料暫不一致，請關閉畫面濾鏡；工具正在重新核對色卡。F9 可停止。',
+    '色块颜色与色码有偏差，请关闭画面滤镜、HDR 或夜间模式；工具正在重新核对色卡。F9 可停止。':
+        '色塊顏色與色碼有偏差，請關閉畫面濾鏡、HDR 或夜間模式；工具正在重新核對色卡。F9 可停止。',
+})

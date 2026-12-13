@@ -18,6 +18,7 @@ from .controller import run_goal_loop
 from .time_policy import SESSION_MAX_SECONDS
 from dye_regions import session_region_count,bind_region_rules
 from process_access import ProcessReadDenied
+from run_stop import exception_detail
 from .build_adapters import require_input_capability,enable_known_validation_input,KR_ADAPTER,JP_ADAPTER
 
 
@@ -90,7 +91,24 @@ def unavailable_reason(error):
         return 'coordinate_mapping'
     if any(s in message for s in ('DPI','physical window','physical client')):return 'window_measurement'
     if any(s in message for s in ('Tesseract','OCR','文字识别组件')):return 'ocr_assets'
+    # Session checks after preparation name their own cause instead of 'preparation':
+    # window and Unity screen, input path, and process identity.
+    if any(s in message for s in ('Window','window','Unity screen','Native Screen')):return 'window_context'
+    if any(s in message for s in ('Input ','input backend','Input backend','mouse getter','Input assistant')):return 'input_backend'
+    if any(s in message for s in ('Process ended','Process changed','process identity','Process identity')):return 'process_changed'
     return 'preparation'
+
+
+def baseline_failure(baseline):
+    """Error text and cause when the session baseline stopped after repeated read failures.
+
+    The last read error is classified by the same rules as preparation failures.
+    """
+    if baseline.get('stop_reason')!='read_failure_limit' or 'error' in baseline:return None,None
+    errors=baseline.get('errors') or []
+    if not errors:return None,None
+    last=errors[-1];message=str(last.get('message',''))
+    return str(last.get('type','Error'))+': '+message,unavailable_reason(ValueError(message))
 
 
 def preflight(pid,folder,*,check=lambda:None,hwnd=None):
@@ -152,7 +170,10 @@ def run_native_search(owner,rules,*,mode='search',target=None,activate=False,ser
             'position':'正在调整色板。','verify':'正在核对当前游戏色码。'}.get(stage)
         if name=='armed' or name=='discovery_progress' and row.get('phase')=='waiting':
             stage='waiting';message='寻色已就绪，请进入染色界面；工具正在等待活动色板。F9 可停止。'
-        if name=='initial_visual_wait':message='已检测到本局色板，正在重新识别色卡与取色点；请保持染色画面可见。F9 可停止。'
+        if name=='initial_visual_wait':
+            from native_status import verification_wait_text
+            message=(verification_wait_text(row.get('wait_reason'))
+                or '已检测到本局色板，正在重新识别色卡与取色点；请保持染色画面可见。F9 可停止。')
         if name=='discovery_progress' and row.get('discovery',{}).get('eligible_addresses'):
             stage='binding';message='已检测到活动色板，正在完成本局识别；请保持游戏窗口前台。F9 可停止。'
         if name=='compromise_selected':message='未找到精准方案，正在定位并复核色差较小的妥协方案。'
@@ -198,6 +219,8 @@ def run_native_search(owner,rules,*,mode='search',target=None,activate=False,ser
         if baseline['stop_reason']!='passive_baseline_collected':
             result['stop_reason']=baseline['stop_reason']
             if 'error' in baseline:result['error']=baseline['error']
+            error,reason=baseline_failure(baseline)
+            if error is not None:result.update(error=error,unavailable_reason=reason)
         else:
             check();session=load_session(baseline['capture']['capture_folder'])
             count=session_region_count(session)
@@ -225,6 +248,7 @@ def run_native_search(owner,rules,*,mode='search',target=None,activate=False,ser
             unavailable_reason=unavailable_reason(exc))
         if isinstance(exc,ProcessReadDenied):result['process_access']=exc.diagnostic
     except Exception as exc:result.update(stop_reason='internal_error',error=type(exc).__name__+': '+str(exc),
+                                         stop_detail=exception_detail(exc),
                                          error_traceback=traceback.format_exc())
     finally:
         if adapter is not None:
@@ -251,7 +275,7 @@ def run_native_search(owner,rules,*,mode='search',target=None,activate=False,ser
         'actual_input_attempts','maximum','average','restored','best_current','screenshot_verified',
         'server_confirmation_verified','enabled_regions','rules','region_count','available_regions',
         'selected_server','failure_recovery',
-        'refinement_stop','unavailable_reason','session_stop_reason','interruption_reason','stop_diagnostic',
+        'refinement_stop','unavailable_reason','stop_detail','session_stop_reason','interruption_reason','stop_diagnostic',
         'last_verified_colors','last_verified_deltas','last_verified_captured_monotonic',
         'last_verified_screenshot')})
     return result

@@ -5,11 +5,20 @@ import numpy as np
 from PIL import Image
 from input_gestures import PointerGesture
 from .dye_action_checkpoint import record_action_checkpoint, _binding
-from vision import recognize,read_codes,_swatch_distance,ocr_time_scale
+from vision import recognize,read_codes,_swatch_distance,ocr_counters,ocr_time_scale
 from .probe_timer import read_timer
+from .frame_verification import SWATCH_LIMIT
 from dye_regions import region_count as validate_region_count
 from .session_status import (PaletteEnded,SessionBindingChanged,SessionProbeUnstable,
     session_diagnostic,changed_token_fields)
+
+
+class DisplayScaleMismatch(ValueError):
+    """The capture differs from the session's physical client size (usually display scaling or DPI virtualization)."""
+    capability_reason='display_scale'
+    def __init__(self,captured,expected):
+        super().__init__('Captured physical client extent mismatch')
+        self.captured=captured;self.expected=expected
 
 
 class FrameReadTimeout(TimeoutError):
@@ -19,23 +28,49 @@ class FrameReadTimeout(TimeoutError):
         self.partial_frame=partial_frame
 
 
-def merge_native_hex(decoded, native_hex):
-    """Fill only OCR omissions from the same checkpoint's native HEX."""
+def card_swatch(image,card):
+    """Median color at the card swatch center, the same sample used to check HEX text."""
+    x,y,w,h=card;cx=x+round(w*.50);cy=y+round(h*.43);rad=max(2,round(w*.04))
+    return np.median(image[cy-rad:cy+rad+1,cx-rad:cx+rad+1].reshape(-1,3),axis=0)
+
+
+def merge_native_hex(decoded, native_hex, swatch_samples=None):
+    """Fill only OCR omissions from the same checkpoint's native HEX.
+
+    A card whose HEX text was not read is verified by its swatch (source
+    ``swatch``) only when this frame's reading finished within its allowance,
+    the card had no OCR timeout, its swatch is within 3 Delta E of the game HEX,
+    and at least one other card of this frame has HEX text equal to the game
+    data. A swatch only confirms the game HEX: it never produces HEX text and
+    never enters the card cache. Other omissions remain ``native_checkpoint``.
+    ``screenshot_hex_verified`` means every card was verified by text or swatch.
+    """
     if not isinstance(decoded, dict) or not isinstance(decoded.get('hex'), list) or len(decoded['hex']) not in (2,3):
         raise ValueError('Two or three screenshot HEX values required')
     if not isinstance(native_hex, (list, tuple)) or len(native_hex) != len(decoded['hex']):
         raise ValueError('Screenshot and native checkpoint region counts disagree')
     values=list(decoded['hex']);sources=[]
+    distances=[None]*len(values)
+    if isinstance(swatch_samples,(list,tuple)) and len(swatch_samples)==len(values):
+        distances=[_swatch_distance(native,sample) if sample is not None and isinstance(native,str)
+                   and re.fullmatch('#[0-9A-F]{6}',native) else None for native,sample in zip(native_hex,swatch_samples)]
+    reads={item.get('region'):item for item in decoded.get('hex_read_diagnostics') or [] if isinstance(item,dict)}
+    swatch_allowed=(decoded.get('local_frame_timeout') is not True
+                    and any(observed is not None for observed in decoded['hex']))
     for index,(observed,native) in enumerate(zip(values,native_hex)):
         if observed is None:
             if not isinstance(native,str):raise ValueError('Missing native checkpoint HEX')
-            values[index]=native;sources.append('native_checkpoint')
+            values[index]=native
+            timed_out=int((reads.get(index+1) or {}).get('ocr_timeouts') or 0)>0
+            swatch=(swatch_allowed and not timed_out and distances[index] is not None
+                    and distances[index]<=SWATCH_LIMIT)
+            sources.append('swatch' if swatch else 'native_checkpoint')
         else:
             if observed != native:raise ValueError('Screenshot and checkpoint HEX disagree')
             sources.append('screenshot')
     return dict(decoded,hex=values,hex_source=sources,
-                screenshot_hex=list(decoded['hex']),
-                screenshot_hex_verified=all(v is not None for v in decoded['hex']))
+                screenshot_hex=list(decoded['hex']),hex_swatch_distances=distances,
+                screenshot_hex_verified=all(source in ('screenshot','swatch') for source in sources))
 
 
 def reread_conflicting_hex(image,decoded,native_hex,*,deadline,check=lambda:None,card_cache=None):
@@ -135,8 +170,13 @@ def read_probe_frame(image,*,deadline,check=lambda:None,clock=time.monotonic,pre
     scene=recognize(image,with_ocr=False,region_count=region_count) if native_board is None else _recognize_native_layout(image,native_board,region_count)
     guard()
     fallback_reads=[];codes=[None]*len(scene.cards);cache_hits=[False]*len(scene.cards);keys=[];samples=[]
+    # Per-card reading record: OCR calls, timeouts and empty results, plus the
+    # closest text read and its swatch distance.
+    hex_reads=[dict(region=index+1,ocr_calls=0,ocr_timeouts=0,ocr_empty=0,best_text=None,best_swatch_distance=None)
+        for index in range(len(scene.cards))]
     def frame_record(**extra):
         return dict(hex=codes,region_count=region_count,hex_fallback_reads=fallback_reads,hex_cache_hits=cache_hits,
+            hex_read_diagnostics=hex_reads,
             hex_recognition_sources=['exact_card_pixels_cache' if hit else 'screenshot_text' if code is not None else 'unresolved'
                 for hit,code in zip(cache_hits,codes)],
             timer_layout_assumption='measured_anchor_with_top_left_HUD_prior',
@@ -156,8 +196,16 @@ def read_probe_frame(image,*,deadline,check=lambda:None,clock=time.monotonic,pre
             if code is not None:continue
             enabled=[i==index for i in range(len(codes))]
             kwargs={} if text_fallback is None else dict(text_fallback=text_fallback)
-            one=read_codes(image,scene.cards,scene.markers,enabled=enabled,
-                deadline=deadline,clock=clock,check=check,**kwargs)
+            before=ocr_counters();candidates=[];row=hex_reads[index]
+            try:
+                one=read_codes(image,scene.cards,scene.markers,enabled=enabled,
+                    deadline=deadline,clock=clock,check=check,candidate_diagnostics=candidates,**kwargs)
+            finally:
+                after=ocr_counters()
+                row['ocr_timeouts']+=after[0]-before[0];row['ocr_calls']+=after[1]-before[1];row['ocr_empty']+=after[2]-before[2]
+                for item in candidates:
+                    if item['card_index']==index and item['best_text'] is not None:
+                        row.update(best_text=item['best_text'],best_swatch_distance=item['best_swatch_distance'])
             if one[index] is not None:codes[index]=one[index]
     try:
         for index,card in enumerate(scene.cards):
@@ -194,6 +242,7 @@ def read_probe_frame(image,*,deadline,check=lambda:None,clock=time.monotonic,pre
                 # its strict gate in read_codes; no swatch generates HEX text.
                 accepted=result.get('glyphs_unambiguous') is True and distance is not None and distance<=3
                 fallback_reads.append(dict(card_index=index,**result,swatch_distance=distance,swatch_accepted=accepted))
+                if distance is not None:hex_reads[index].update(best_text=value,best_swatch_distance=distance)
                 if accepted:codes[index]=value
             if any(code is None for code in codes):
                 # Only unresolved screenshot text needs expensive OCR.
@@ -424,7 +473,8 @@ class ProjectProbeIO:
                 raise ObservationInterrupted('Screenshot capture transport failed') from exc
             captured=time.monotonic()
             expected=self.last_observation['window_context']['window']['client_size_physical']
-            if [image.shape[1],image.shape[0]]!=list(expected):raise ValueError('Captured physical client extent mismatch')
+            if [image.shape[1],image.shape[0]]!=list(expected):
+                raise DisplayScaleMismatch([image.shape[1],image.shape[0]],list(expected))
             path=self.folder/(label+'_frame'+str(index)+'.png')
             writer=getattr(self,'evidence_writer',None)
             if writer is None or writer.stopped.is_set():
@@ -460,7 +510,11 @@ class ProjectProbeIO:
                             # Optional conflict diagnostics must not replace
                             # F9 or the real session-deadline exception.
                             decoded['diagnostic_write_error']=type(exc).__name__+': '+str(exc)
-                decoded=merge_native_hex(decoded,self.last_client_hex)
+                try:decoded=merge_native_hex(decoded,self.last_client_hex,
+                    [card_swatch(image,card) for card in decoded.get('cards') or []])
+                except ValueError as exc:
+                    # The verification reason is judged from this frame's per-card reads.
+                    exc.decoded_frames=[*frames,decoded];raise
             if decoded['remaining_seconds'] is not None:self.previous_timer=(decoded['remaining_seconds'],captured)
             # Visually observed card centers should follow the actual native
             # equal columns; this detects a gross wrong screen/viewport.

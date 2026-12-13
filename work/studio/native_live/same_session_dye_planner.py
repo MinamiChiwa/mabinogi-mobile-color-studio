@@ -17,6 +17,7 @@ from native_palette_scoring import score_native_pose
 from hex_refinement import score_codes
 from input_gestures import PointerGesture
 from .compromise import predicted_quality,choose_compromise
+from .frame_verification import independently_verified
 from native_periodic_search import search_periodic_targets
 from native_periodic_route import compile_periodic_approach
 from dye_regions import region_count, rule_region_count, session_region_count, validate_region_rules
@@ -202,14 +203,26 @@ def _fresh(now, frames, checkpoint=None):
     raise ValueError('Fresh checkpoint frames required for planning/revalidation')
 
 
+def screenshot_confirmed(checkpoint, frame, regions=None):
+    """Whether this frame confirms the checkpoint HEX, by the session-gate rule (``independently_verified``).
+
+    A frame record without merge fields is the complete screenshot read, as before.
+    """
+    colors=list(checkpoint['client_hex']);count=len(colors)
+    normalized=dict(frame,screenshot_hex=frame.get('screenshot_hex',frame['hex']),
+        hex_source=frame.get('hex_source',['screenshot']*count),
+        screenshot_hex_verified=frame.get('screenshot_hex_verified',True))
+    return independently_verified(normalized,colors,regions)
+
+
 def assess_feedback(context, checkpoint, frames, rules, *, expected_pose=None):
     """Assess recorded observations; acceptance never means server confirmation."""
     _frames(checkpoint,frames)
     result=assess_native_feedback(context,checkpoint,rules,expected_pose=expected_pose)
-    result['screenshot_verified']=all(
-        frame.get('screenshot_hex',frame['hex'])[i]==checkpoint['client_hex'][i] and
-        frame.get('hex_source',['screenshot']*len(rules))[i]=='screenshot'
-        for frame in frames for i,rule in enumerate(rules) if rule['enabled'])
+    # Enabled cards verified by text or swatch count as visually confirmed; a
+    # swatch needs another card of the same frame confirmed by text.
+    enabled=[i for i,rule in enumerate(rules) if rule['enabled']]
+    result['screenshot_verified']=all(screenshot_confirmed(checkpoint,frame,enabled) for frame in frames)
     if result['observed_target_accepted'] and not result['screenshot_verified']:
         result.update(observed_target_accepted=False,stop_reason='target_visual_unconfirmed')
     return result

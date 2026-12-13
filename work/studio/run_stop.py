@@ -44,3 +44,25 @@ def interruption_reason(error,diagnostic):
             'native_f9_poll':'stop_key_detected','screenshot_f9_poll':'stop_key_detected',
             'unattributed_stop_flag':'stop_signal_unknown'
             }.get(source,'unknown_interruption')
+
+
+# Third-party packages bundled with the tool; frames inside them are not the tool's own code.
+_THIRD_PARTY = {'numpy', 'cv2', 'scipy', 'PIL', 'pytesseract', 'pefile', 'capstone', 'PySide6',
+                'shiboken6', 'httpx', 'httpcore', 'cryptography', 'packaging', 'opencc'}
+
+
+def exception_detail(exc):
+    """Cause code of an internal error: exception type and the innermost tool module and line.
+
+    For diagnostics only; it contains no paths and no exception text.
+    """
+    import sys,traceback
+    name=type(exc).__name__[:24]
+    own=None
+    for frame,line in traceback.walk_tb(exc.__traceback__):
+        module=str(frame.f_globals.get('__name__') or '')
+        top=module.split('.')[0]
+        if module and top not in sys.stdlib_module_names and top not in _THIRD_PARTY:
+            own=(module.rsplit('.',1)[-1][:20],line)
+    if own is None:return 'exception.'+name
+    return 'exception.%s.%s.%d'%(name,own[0],own[1] or 0)
