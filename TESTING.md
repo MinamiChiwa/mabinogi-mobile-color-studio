@@ -23,7 +23,7 @@ Qt 测试在 `offscreen` 模式下运行，不会弹出窗口、不注册全局�
 | `tests/test_rules_and_profile.py` | 卡片设置 → 送进引擎的规则字典；方案文件读写、旧格式迁移与非法输入 |
 | `tests/test_update_transport.py` | 镜像优先、失败自动直连 GitHub 并在一段时间内保持直连；API 不走镜像；镜像返回的损坏文件改从 GitHub 重下；篡改的清单被拒绝 |
 | `tests/test_update_assets.py` | 发布资产只有签名清单与 blob；校验能发现被改动的 blob；增量下载量统计 |
-| `tests/test_qt_app.py` | 全部 QML 可编译、主窗口无告警；寻色中关闭先停止再退出；空闲关闭保存设置；更新后首次启动等待提交、回滚时退出；安装更新时退出；顶栏可打开完整更新对话框 |
+| `tests/test_qt_app.py` | 全部 QML 可编译、主窗口无告警；顶栏按钮宽屏排成一行、窄屏换行且不压住环境栏；寻色中关闭先停止再退出；空闲关闭保存设置；更新后首次启动等待提交、回滚时退出；安装更新时退出；顶栏可打开完整更新对话框 |
 | `tests/test_ui_translations.py` | QML 固定文案在英、日、韩界面都有翻译，不残留中文 |
 | `tests/test_qt_search_surface.py`、`test_qt_color_input.py` | 浮窗按钮、拖动、透明度、读秒与关闭；色码输入绑定、吸管前台切换及失败收尾 |
 | `tests/test_discovery_repair.py`、`test_qt_bundle.py` | 内存扫描遇到瞬态故障时继续；打包时识别不兼容的 ICU DLL，缺少兼容依赖时拒绝交付 |
