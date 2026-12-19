@@ -5,7 +5,7 @@ TouchArea, refresh engine layout, or emit input-ready geometry.
 """
 import math,struct
 
-from .build_adapters import UNITY_BUILD as SUPPORTED_UNITYPLAYER, supported_unityplayer
+from .build_adapters import UNITY_BUILD as SUPPORTED_UNITYPLAYER, NATIVE_OFFSETS, supported_unityplayer
 
 
 def read_native_rect_cache(reader,managed_rect_address,*,unityplayer_sha256,check=lambda:None):
@@ -20,12 +20,12 @@ def read_native_rect_cache(reader,managed_rect_address,*,unityplayer_sha256,chec
     if type(managed_rect_address) is not int or managed_rect_address<=0:raise ValueError('Managed rect address required')
     cls=struct.unpack('<Q',read(managed_rect_address,8))[0]
     if reader.class_name(cls)!='UnityEngine.RectTransform':raise ValueError('Expected managed RectTransform')
-    native=struct.unpack('<Q',read(managed_rect_address+16,8))[0]
+    native=struct.unpack('<Q',read(managed_rect_address+NATIVE_OFFSETS.managed_native,8))[0]
     if not native or native%8:raise ValueError('Null/unaligned native RectTransform')
-    parent=struct.unpack('<Q',read(native+0x90,8))[0]
-    fields=struct.unpack('<14f',read(native+0xb8,56))
+    parent=struct.unpack('<Q',read(native+NATIVE_OFFSETS.transform_parent,8))[0]
+    fields=struct.unpack('<14f',read(native+NATIVE_OFFSETS.rect,56))
     if not all(math.isfinite(v) for v in fields):raise ValueError('Nonfinite native rect fields')
-    flag=read(native+0xf1,1)[0]
+    flag=read(native+NATIVE_OFFSETS.rect_refresh,1)[0]
     if flag not in (0,1):raise ValueError('Invalid native rect refresh flag')
     rect=fields[:4];pivot=fields[12:14]
     consistent=all(abs(rect[i]-(-rect[i+2]*pivot[i]))<=1e-3 for i in range(2))

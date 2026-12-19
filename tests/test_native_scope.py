@@ -19,18 +19,27 @@ from native_live.unity_layout import UnityEngineUnsupported, locate_unity_layout
 from native_status import last_verified_display, result_text
 import screenshot_live
 
-LOCAL_UNITYPLAYER = Path(os.environ.get('COLOR_STUDIO_TEST_UNITYPLAYER',
-                                        r'C:\Nexon\Library\MabinogiMobile_TW\appdata\UnityPlayer.dll'))
+LOCAL_UNITYPLAYER = Path(os.environ.get('COLOR_STUDIO_TEST_UNITYPLAYER') or Path(os.environ.get(
+    'COLOR_STUDIO_TEST_TW_CLIENT', r'C:\Nexon\Library\MabinogiMobile_TW\appdata')) / 'UnityPlayer.dll')
+# Reference answers for the locator: (mouse getter, Screen global, viewport offset) by UnityPlayer.dll SHA-256.
+# 2021.3.51 is the registered layout reviewed by hand. 2022.3.76 (TW from 2026-12-16) has no hand-reviewed
+# answer; it records what the locator found when a live precise search passed, where the runtime checks each
+# item (the Screen object's window handle is the game window, the mouse getter cached by GameAssembly is the
+# located entry, the viewport reproduces the measured render size) and refuses the search on any mismatch.
+UNITY_LOCATOR_ANSWERS = {
+    UNITY_LAYOUT.sha256: (UNITY_LAYOUT.mouse_getter_rva, UNITY_LAYOUT.screen_global_rva, UNITY_LAYOUT.viewport_offset),
+    'c43a8be2d125ed0981e964d912c7bd31dc628630df2185a073bf695ffea7e14a': (0x22ed80, 0x1d78e10, 0x124),
+}
 
 
 @pytest.mark.skipif(not LOCAL_UNITYPLAYER.is_file(), reason='local UnityPlayer.dll unavailable')
-def test_registered_unityplayer_locates_its_registered_offsets():
+def test_known_unityplayer_locates_its_recorded_offsets():
     digest = hashlib.sha256(LOCAL_UNITYPLAYER.read_bytes()).hexdigest()
-    if digest != UNITY_LAYOUT.sha256:
-        pytest.skip('local UnityPlayer.dll is not the registered build')
+    if digest not in UNITY_LOCATOR_ANSWERS:
+        pytest.skip('local UnityPlayer.dll has no recorded answer')
     located = locate_unity_layout(LOCAL_UNITYPLAYER, digest)
-    assert (located.mouse_getter_rva, located.screen_global_rva, located.viewport_offset) == (
-        UNITY_LAYOUT.mouse_getter_rva, UNITY_LAYOUT.screen_global_rva, UNITY_LAYOUT.viewport_offset)
+    assert (located.mouse_getter_rva, located.screen_global_rva,
+            located.viewport_offset) == UNITY_LOCATOR_ANSWERS[digest]
     assert located.located and located.mouse_cache_rva is None
 
 

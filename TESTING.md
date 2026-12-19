@@ -28,7 +28,8 @@ Qt 测试在 `offscreen` 模式下运行，不会弹出窗口、不注册全局�
 | `tests/test_qt_search_surface.py`、`test_qt_color_input.py` | 浮窗按钮、拖动、透明度、读秒与关闭；色码输入绑定、吸管前台切换及失败收尾 |
 | `tests/test_discovery_repair.py`、`test_qt_bundle.py` | 内存扫描遇到瞬态故障时继续；打包时识别不兼容的 ICU DLL，缺少兼容依赖时拒绝交付 |
 | `tests/test_destination_recovery.py`、`test_screenshot_trial_budget.py` | 多区域落点纠偏保持联合目标；每次微调计入反馈与返回成本 |
-| `tests/test_native_scope.py` | 未登记的 UnityPlayer 按特征定位出与登记一致的偏移、定位失败给出原因；分辨率缩放按视口换算色板与鼠标坐标；输入辅助与渲染尺寸各有原因；截图寻色等待重试到期后把本轮读数显示为上次实测 |
+| `tests/test_unity_layout.py` | 未登记的 UnityPlayer 只凭 Unity 自己的 icall 实现定位：四种 icall 表排布与歧义、两种 Screen 全局写法、视口证据缺失或不一致、读取所用偏移逐项改错都指出是哪一项；布局契约允许引用类型新增字段、值类型与接口须完全一致，手势类只核对读取器用到的字段，核对失败写明变化的字段；本机有台服客户端时（`COLOR_STUDIO_TEST_TW_CLIENT` 指向 `appdata`）整套文件能解析出适配器 |
+| `tests/test_native_scope.py` | 已有对照答案的 UnityPlayer（登记的 2021.3.51 与台服 2026-12-16 起的 2022.3.76）定位出记录的偏移、定位失败给出原因；分辨率缩放按视口换算色板与鼠标坐标；输入辅助与渲染尺寸各有原因；截图寻色等待重试到期后把本轮读数显示为上次实测 |
 | `tests/test_native_verification.py` | 精准寻色色码文字读错时按色块核对（须另有一卡文字一致），色块偏差、全部只靠色块不放行；核对未通过与准备后的检查各自给出原因与做法 |
 | `tests/test_runtime_dependencies.py` | 随包 Tesseract 必须与 `release/tesseract-lock.json` 的文件、长度与哈希完全一致，每个上游包的许可文本与锁定一致后才复制；Windows N/KN 缺媒体功能包时与其他 OpenCV 故障区分，并按保存的语言说明 |
 | `tests/test_engine_reliability.py` | OCR 在自身目录运行并相对加载识别数据，按预热耗时放宽时限，超时重试一次并与空结果分开计数，路径与过慢各有原因；精准规划缓存不超预算；读取游戏进程的准备失败时关闭句柄 |
