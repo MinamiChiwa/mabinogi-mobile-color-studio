@@ -7,6 +7,10 @@ from native_transform_matrix import local_to_world_matrix
 from .build_adapters import NATIVE_OFFSETS, supported_unityplayer
 
 
+class TransformChanged(ValueError):
+    """The hierarchy moved between the walk and its re-read; a fresh observation may succeed."""
+
+
 def read_native_transform_matrix(reader, managed_transform_address, *, unityplayer_sha256,
                                  max_depth=64, check=lambda: None):
     if not supported_unityplayer(unityplayer_sha256):
@@ -84,7 +88,7 @@ def read_native_transform_matrix(reader, managed_transform_address, *, unityplay
     for (address, size), raw in reads.items():
         check()
         if reader.read(address, size) != raw:
-            raise ValueError('Transform hierarchy changed during observation')
+            raise TransformChanged('Transform hierarchy changed during observation')
     check()
     if reader.class_name(cls) != name:
         raise ValueError('Managed Transform class changed')
