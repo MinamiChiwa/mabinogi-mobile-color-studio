@@ -4,7 +4,7 @@ import struct
 import sys
 
 from native_transform_matrix import local_to_world_matrix
-from .build_adapters import supported_unityplayer
+from .build_adapters import NATIVE_OFFSETS, supported_unityplayer
 
 
 def read_native_transform_matrix(reader, managed_transform_address, *, unityplayer_sha256,
@@ -34,8 +34,8 @@ def read_native_transform_matrix(reader, managed_transform_address, *, unityplay
     name = reader.class_name(cls)
     if name not in ('UnityEngine.Transform', 'UnityEngine.RectTransform'):
         raise ValueError('Expected managed Transform/RectTransform')
-    native = ptr(managed_transform_address + 0x10)
-    data, index = struct.unpack('<Qi', read(native + 0x38, 12))
+    native = ptr(managed_transform_address + NATIVE_OFFSETS.managed_native)
+    data, index = struct.unpack('<Qi', read(native + NATIVE_OFFSETS.transform_access, 12))
     if not data or data % 8:
         raise ValueError('Invalid hierarchy data pointer')
     if any(read(data, 12)):
@@ -43,7 +43,7 @@ def read_native_transform_matrix(reader, managed_transform_address, *, unityplay
     capacity = struct.unpack('<i', read(data + 0x10, 4))[0]
     if not 1 <= capacity <= 65536 or not 0 <= index < capacity:
         raise ValueError('Invalid hierarchy capacity/selected index')
-    trs = ptr(data + 0x18)
+    trs = ptr(data + NATIVE_OFFSETS.hierarchy_local_trs)
     parents = ptr(data + 0x20)
     natives = ptr(data + 0x30)
     nodes = []
@@ -58,19 +58,19 @@ def read_native_transform_matrix(reader, managed_transform_address, *, unityplay
         node_native = ptr(natives + cursor * 8)
         if node_native != expected_native:
             raise ValueError('Hierarchy native object backlink mismatch')
-        back_data, back_index = struct.unpack('<Qi', read(node_native + 0x38, 12))
+        back_data, back_index = struct.unpack('<Qi', read(node_native + NATIVE_OFFSETS.transform_access, 12))
         if back_data != data or back_index != cursor:
             raise ValueError('Hierarchy data/index backlink mismatch')
         parent = struct.unpack('<i', read(parents + cursor * 4, 4))[0]
         if not -1 <= parent < capacity:
             raise ValueError('Invalid parent index')
-        parent_native = struct.unpack('<Q', read(node_native + 0x90, 8))[0]
+        parent_native = struct.unpack('<Q', read(node_native + NATIVE_OFFSETS.transform_parent, 8))[0]
         if parent == -1:
             if parent_native:
                 raise ValueError('Root native parent mismatch')
         elif not parent_native or parent_native % 8:
             raise ValueError('Invalid native parent')
-        values = struct.unpack('<12f', read(trs + cursor * 48, 48))
+        values = struct.unpack('<12f', read(trs + cursor * NATIVE_OFFSETS.trs_stride, 48))
         if not all(math.isfinite(v) for v in values):
             raise ValueError('Nonfinite hierarchy TRS')
         nodes.append(dict(index=cursor, native_address=node_native, parent_index=parent,

@@ -13,6 +13,37 @@ JP_BUILD='214a60312b572a5ca55514f8a4ed51459559c97d2527028afb596aadf7b428a4'
 JP_METADATA='ff5bd8ef32c53d05322e2f961b3e05667c7350bcbf7bd7a466d83468123666bb'
 UNITY_BUILD='e969642866c2195f16a0bd0e52ff8ffe87cad5b213fda9a62ca1564970e2fa26'
 
+
+@dataclass(frozen=True)
+class NativeOffsets:
+    """UnityPlayer native object offsets the readers use; reading and locating share this copy.
+
+    An unregistered UnityPlayer must have these offsets proven by Unity's own icall
+    implementations (see unity_layout). The window handle has no public getter and is
+    covered by the runtime check. The viewport position moves with the engine version
+    and is not fixed here, see UnityLayout.viewport_offset.
+    """
+    managed_native:int=0x10
+    screen_hwnd:int=0xe0
+    screen_width:int=0xfc
+    screen_height:int=0x108
+    rect:int=0xb8
+    anchor_min:int=0xc8
+    anchor_max:int=0xd0
+    anchored_position:int=0xd8
+    size_delta:int=0xe0
+    pivot:int=0xe8
+    rect_refresh:int=0xf1
+    transform_parent:int=0x90
+    transform_access:int=0x38
+    hierarchy_local_trs:int=0x18
+    trs_stride:int=48
+
+NATIVE_OFFSETS=NativeOffsets()
+# From rect on: rect(4f), anchorMin, anchorMax, anchoredPosition, sizeDelta, pivot (2f each); the readers take all 14 floats in one read.
+assert [NATIVE_OFFSETS.anchor_min,NATIVE_OFFSETS.anchor_max,NATIVE_OFFSETS.anchored_position,
+        NATIVE_OFFSETS.size_delta,NATIVE_OFFSETS.pivot]==[NATIVE_OFFSETS.rect+16+8*i for i in range(5)]
+
 @dataclass(frozen=True)
 class UnityLayout:
     layout_id:str

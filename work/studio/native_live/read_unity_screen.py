@@ -5,7 +5,7 @@ import struct
 from ctypes import wintypes
 from pathlib import Path
 
-from .build_adapters import unity_layout_for
+from .build_adapters import NATIVE_OFFSETS, unity_layout_for
 from .runtime_read import P
 
 
@@ -58,9 +58,9 @@ def read_unity_screen_extent(reader,module_base,*,unityplayer_sha256,check=lambd
     try:
         state=struct.unpack('<Q',read(module_base+layout.screen_global_rva,8))[0]
         if not state or state%8:raise ValueError('Null/unaligned Screen state')
-        width=struct.unpack('<i',read(state+0xfc,4))[0]
-        height=struct.unpack('<i',read(state+0x108,4))[0]
-        hwnd=struct.unpack('<Q',read(state+0xe0,8))[0]
+        width=struct.unpack('<i',read(state+NATIVE_OFFSETS.screen_width,4))[0]
+        height=struct.unpack('<i',read(state+NATIVE_OFFSETS.screen_height,4))[0]
+        hwnd=struct.unpack('<Q',read(state+NATIVE_OFFSETS.screen_hwnd,8))[0]
         if not 1<=width<=65536 or not 1<=height<=65536:raise ValueError('Invalid Unity screen extent')
         # Viewport: the mouse getter maps floor((client - origin) * scale) to Unity pixels.
         viewport=read(state+layout.viewport_offset,24)
