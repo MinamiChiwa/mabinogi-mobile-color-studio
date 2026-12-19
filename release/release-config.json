@@ -1,10 +1,10 @@
 {
-  "version": "0.5.1",
-  "tag": "v0.5.1",
+  "version": "0.5.2",
+  "tag": "v0.5.2",
   "channel": "stable",
-  "release_sequence": 13,
+  "release_sequence": 14,
   "key_id": "colorstudio-production-2026-10",
-  "previous_version": "0.5.0",
-  "full_package": "ColorStudio-v0.5.1-Windows-x64.zip",
+  "previous_version": "0.5.1",
+  "full_package": "ColorStudio-v0.5.2-Windows-x64.zip",
   "update_format": "signed-manifest-and-blobs"
 }
