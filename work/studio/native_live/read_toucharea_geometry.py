@@ -1,11 +1,12 @@
 """Combine local rect and sparse Transform observations into corner candidates."""
+import time
 import numpy as np
 
 from .read_native_transform import read_native_transform_matrix
 from .read_toucharea_rect import read_toucharea_rect_cache
 
 
-def read_toucharea_geometry_cache(reader, slot_address, *, gameassembly_sha256,
+def _read_toucharea_geometry_cache_once(reader, slot_address, *, gameassembly_sha256,
                                   metadata_sha256, unityplayer_sha256,
                                   expected_touch_area=None, check=lambda: None, adapter=None):
     build = dict(gameassembly_sha256=gameassembly_sha256, metadata_sha256=metadata_sha256,
@@ -40,3 +41,27 @@ def read_toucharea_geometry_cache(reader, slot_address, *, gameassembly_sha256,
                 cache_freshness_verified=False, runtime_measurement_verified=False,
                 screen_geometry_available=False, ready_for_input=False,
                 scope='Repeated rect/matrix cache diagnostic and float32 corner calculation; no actual corner measurement, synchronized layout, or desktop/client/DPI mapping')
+
+
+def read_toucharea_geometry_cache(reader, slot_address, *, gameassembly_sha256,
+                                  metadata_sha256, unityplayer_sha256,
+                                  expected_touch_area=None, check=lambda: None, adapter=None):
+    """Retry a transient Transform snapshot race, never an input action.
+
+    Every attempt starts a new full rect/matrix observation. All original
+    geometry, binding, and consistency checks remain mandatory. The supplied
+    check also enforces the caller's deadline and cancellation.
+    """
+    for attempt in range(3):
+        check()
+        try:
+            return _read_toucharea_geometry_cache_once(
+                reader, slot_address, gameassembly_sha256=gameassembly_sha256,
+                metadata_sha256=metadata_sha256, unityplayer_sha256=unityplayer_sha256,
+                expected_touch_area=expected_touch_area, check=check, adapter=adapter)
+        except ValueError as exc:
+            if str(exc) != 'Transform hierarchy changed during observation' or attempt == 2:
+                raise
+            check()
+            time.sleep(0.04 * (attempt + 1))
+            check()
