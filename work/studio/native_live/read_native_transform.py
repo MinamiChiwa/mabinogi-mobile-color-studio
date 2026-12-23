@@ -7,6 +7,12 @@ from native_transform_matrix import local_to_world_matrix
 from .build_adapters import NATIVE_OFFSETS, supported_unityplayer
 
 
+# Slots of one root's hierarchy; a coarse guard against a misread only. Unity doubles a full hierarchy and has no fixed
+# limit: past about 33,000 nodes it holds more than 65536 slots and does not shrink again by itself. The real check is
+# the node/native backlinks along the selected ancestry, which is all that is read, so more slots cost nothing.
+MAX_CAPACITY = 1 << 24
+
+
 class TransformChanged(ValueError):
     """The hierarchy moved between the walk and its re-read; a fresh observation may succeed."""
 
@@ -45,8 +51,10 @@ def read_native_transform_matrix(reader, managed_transform_address, *, unityplay
     if any(read(data, 12)):
         raise ValueError('Pending Transform job fence')
     capacity = struct.unpack('<i', read(data + 0x10, 4))[0]
-    if not 1 <= capacity <= 65536 or not 0 <= index < capacity:
-        raise ValueError('Invalid hierarchy capacity/selected index')
+    if not 1 <= capacity <= MAX_CAPACITY:
+        raise ValueError(f'Invalid hierarchy capacity: {capacity}')
+    if not 0 <= index < capacity:
+        raise ValueError(f'Invalid hierarchy selected index: {index} of {capacity}')
     trs = ptr(data + NATIVE_OFFSETS.hierarchy_local_trs)
     parents = ptr(data + 0x20)
     natives = ptr(data + 0x30)
