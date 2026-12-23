@@ -78,6 +78,9 @@ def _prepare(pid,folder,check,hwnd=None):
         raise
 
 
+POSITION_ERRORS=('hierarchy','transform','toucharea','corner candidates','board candidate','parent ind','native parent')
+
+
 def unavailable_reason(error):
     # Typed causes (for example OCR component failures) name themselves.
     if getattr(error,'capability_reason',None):return error.capability_reason
@@ -96,6 +99,8 @@ def unavailable_reason(error):
     if any(s in message for s in ('Window','window','Unity screen','Native Screen')):return 'window_context'
     if any(s in message for s in ('Input ','input backend','Input backend','mouse getter','Input assistant')):return 'input_backend'
     if any(s in message for s in ('Process ended','Process changed','process identity','Process identity')):return 'process_changed'
+    # The palette control's place on screen did not pass its read checks.
+    if any(s in message.lower() for s in POSITION_ERRORS):return 'palette_position'
     return 'preparation'
 
 

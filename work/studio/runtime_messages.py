@@ -269,6 +269,10 @@ EN.update({
         'Display scaling changed the captured size',
     '截图尺寸与游戏画面像素不符。请还原游戏窗口，寻色期间不要更改显示缩放，然后重新开始。':
         'The captured size does not match the game pixels. Restore the game window, do not change display scaling during the search, then start again.',
+    '未能读取色板位置':
+        'Could not read the palette position',
+    '读取色板在画面中的位置时没有通过核对，本轮未发送操作。可改用截图寻色，或重启游戏后再试精准寻色；详细原因已写入诊断记录。':
+        'Reading where the palette is on screen did not pass its checks. No input was sent this round. Use Screenshot Search, or restart the game and try Precise Search again; the exact cause is in the diagnostic record.',
     '未能核对游戏窗口':
         'Could not verify the game window',
     '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。':
@@ -321,6 +325,10 @@ TW.update({
         '顯示縮放導致畫面尺寸不一致',
     '截图尺寸与游戏画面像素不符。请还原游戏窗口，寻色期间不要更改显示缩放，然后重新开始。':
         '截圖尺寸與遊戲畫面畫素不符。請還原遊戲視窗，尋色期間不要更改顯示縮放，然後重新開始。',
+    '未能读取色板位置':
+        '未能讀取色板位置',
+    '读取色板在画面中的位置时没有通过核对，本轮未发送操作。可改用截图寻色，或重启游戏后再试精准寻色；详细原因已写入诊断记录。':
+        '讀取色板在畫面中的位置時沒有通過核對，本輪未傳送操作。可改用截圖尋色，或重新啟動遊戲後再試精準尋色；詳細原因已寫入診斷記錄。',
     '未能核对游戏窗口':
         '未能核對遊戲視窗',
     '核对时游戏窗口的尺寸、位置或画面状态发生了变化，或同时找到多个游戏窗口。请不要拖动、缩放或最小化游戏窗口后重试；仍失败时可改用截图寻色。':

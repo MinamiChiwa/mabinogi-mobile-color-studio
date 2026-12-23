@@ -106,6 +106,10 @@ def test_session_checks_and_repeated_read_failures_name_their_cause():
     assert unavailable_reason(ValueError('Window/Unity screen context changed')) == 'window_context'
     assert unavailable_reason(ValueError('Input backend branch differs')) == 'input_backend'
     assert unavailable_reason(ValueError('Process identity changed')) == 'process_changed'
+    for message in ('Invalid hierarchy capacity: -5', 'Hierarchy data/index backlink mismatch', 'Board candidate lies outside client extent'):
+        assert unavailable_reason(ValueError(message)) == 'palette_position'
+    assert unavailable_reason(ValueError('Short process read')) == 'preparation'
+    assert result_text(dict(stop_reason='read_failure_limit', unavailable_reason='palette_position'))[0] == '未能读取色板位置'
     error, reason = baseline_failure(dict(stop_reason='read_failure_limit', errors=[
         dict(type='OSError', message='first'), dict(type='ValueError', message='Window/Unity screen context changed')]))
     assert (error, reason) == ('ValueError: Window/Unity screen context changed', 'window_context')
